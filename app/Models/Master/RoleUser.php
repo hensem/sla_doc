@@ -14,12 +14,30 @@ class RoleUser extends Model
 
     public $timestamps = false;
 
+    protected $hidden = ['roleMain'];
+
+    protected $appends = ['role_name'];
+
     protected $fillable = [
         'role_id',
         'userID',
         'create_by',
         'create_date',
         'active',
-
     ];
+
+    public function getRoleNameAttribute()
+    {
+        return $this->roleMain?->role_name;
+    }
+
+    public function iamUser()
+    {
+        return $this->belongsTo(IamUser::class);
+    }
+
+    public function roleMain()
+    {
+        return $this->hasOne(RoleMain::class, 'role_id', 'role_id')->select(['role_id', 'role_name']);
+    }
 }

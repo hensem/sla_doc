@@ -123,4 +123,15 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Extra Admin Setting
+    |--------------------------------------------------------------------------
+    |
+    | If you need to add extra admin setting, can put it here.
+    |
+    */
+    'jwt_expired' => (int) env('JWT_EXPIRED_TTL', 60),
+
+    'redis_enable' => (int) env('REDIS_ENABLE', true),
 ];
