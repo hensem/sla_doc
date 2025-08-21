@@ -15,7 +15,6 @@ class UserOnDuty extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'od_id',
         'user_id',
         'task_role_id',
         'on_duty',

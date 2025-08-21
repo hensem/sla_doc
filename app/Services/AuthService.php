@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Master\IamUser;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use PHPGangsta_GoogleAuthenticator;
@@ -43,11 +44,27 @@ class AuthService
         $qIamUser->save();
 
         try {
-            JWTFactory::setTTL(1440);
+            // Set JWT expired TTL (time-to-live)
+            JWTFactory::setTTL(config('app.jwt_expired'));
             $token = JWTAuth::fromUser($qIamUser);
 
-            return $token;
+            $userId = auth()->id();
+            $cacheTTL = now()->addMinutes(config('app.jwt_expired'));
+            try {
+                // Attempt to store token in Redis
+                Cache::set('jwt_token:'.$userId, $token, $cacheTTL);
+            } catch (\Exception $e) {
+                // Log the error
+                LogService::error('Redis Fail', $e->getMessage());
+
+                return false;
+            }
+
+            return Cache::get('jwt_token:'.$userId);
+            // return $token;
         } catch (JWTException $e) {
+            LogService::error('JWT Fail', $e->getMessage());
+
             return false;
         }
     }
@@ -55,7 +72,7 @@ class AuthService
     public function refreshToken()
     {
         try {
-            JWTFactory::setTTL(1440);
+            JWTFactory::setTTL(config('app.jwt_expired'));
             $newToken = JWTAuth::parseToken()->refresh();
 
             return $newToken;
@@ -80,11 +97,28 @@ class AuthService
         );
 
         try {
-            JWTFactory::setTTL(1440);
+            // Set JWT expired TTL (time-to-live)
+            JWTFactory::setTTL(config('app.jwt_expired'));
             $token = JWTAuth::fromUser($qIamUser);
 
-            return $token;
+            $userId = $qIamUser->id;
+            $cacheTTL = now()->addMinutes(config('app.jwt_expired'));
+            try {
+                // Attempt to store token in Redis
+                Cache::set('jwt_token:'.$userId, $token, $cacheTTL);
+                LogService::info('Success set cache', 'jwt_token:'.$userId);
+            } catch (\Exception $e) {
+                // Log the error
+                LogService::error('Redis Fail', $e->getMessage());
+
+                return false;
+            }
+
+            return Cache::get('jwt_token:'.$userId);
+            // return $token;
         } catch (JWTException $e) {
+            LogService::error('JWT Fail', $e->getMessage());
+
             return false;
         }
     }
@@ -95,5 +129,18 @@ class AuthService
         $isValid = $authenticator->verifyCode($mfaSecretKey, $mfaString, 2);
 
         return $isValid;
+    }
+
+    public function logout()
+    {
+        $userId = auth()->user()->id;
+
+        // Invalidate the token
+        JWTAuth::invalidate(JWTAuth::getToken());
+
+        // Remove token from cache
+        Cache::forget('jwt_token:'.$userId);
+
+        return true;
     }
 }

@@ -15,6 +15,8 @@ class IamUser extends Authenticatable implements JWTSubject
 
     public $timestamps = false;
 
+    protected $with = ['roleUserList'];
+
     protected $fillable = [
         'email',
         'password',
@@ -37,6 +39,7 @@ class IamUser extends Authenticatable implements JWTSubject
         'change_pass_date',
         'session_id',
         'mfa_key',
+        'fail_attempt',
     ];
 
     // Required methods
@@ -48,5 +51,10 @@ class IamUser extends Authenticatable implements JWTSubject
     public function getJWTCustomClaims()
     {
         return []; // you can add custom claims here
+    }
+
+    public function roleUserList()
+    {
+        return $this->hasMany(RoleUser::class, 'userID', 'id');
     }
 }

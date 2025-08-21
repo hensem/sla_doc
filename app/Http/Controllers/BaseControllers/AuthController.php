@@ -31,7 +31,7 @@ class AuthController extends Controller
                 if ($validator->fails()) {
                     LogService::error('Auth Validation fail', ['err' => $validator->errors()->all()]);
 
-                    return response()->json(['code' => '422', 'message' => 'Validation failed', 'errors' => $validator->errors()->all()], 422);
+                    return response()->json(['code' => 422, 'message' => 'Validation failed', 'errors' => $validator->errors()->all()], 422);
                 }
 
                 $userToken = $this->authService->login($request->email, $request->password, $request->mfa);
@@ -59,12 +59,12 @@ class AuthController extends Controller
             }
             LogService::error('Auth fail', ['message' => $msg, 'line' => __LINE__]);
 
-            return response()->json(['code' => '401', 'message' => $msg], 401);
+            return response()->toAdmin(['code' => 401, 'message' => $msg], 401);
         }
 
         LogService::info('Auth Success', []);
 
-        return response()->json(['code' => '200', 'message' => 'Success', 'token' => $userToken], 200);
+        return response()->json(['code' => 200, 'message' => 'Success', 'token' => $userToken], 200);
     }
 
     public function refreshToken()
@@ -72,9 +72,16 @@ class AuthController extends Controller
         $newToken = $this->authService->refreshToken();
 
         if (! $newToken) {
-            return response()->json(['code' => '401', 'message' => 'Token could not be refreshed'], 401);
+            return response()->json(['code' => 401, 'message' => 'Token could not be refreshed'], 401);
         }
 
-        return response()->json(['code' => '200', 'message' => 'Success refresh token', 'token' => $newToken], 200);
+        return response()->json(['code' => 200, 'message' => 'Success refresh token', 'token' => $newToken], 200);
+    }
+
+    public function logout()
+    {
+        $this->authService->logout();
+
+        return response()->json(['code' => 200, 'message' => 'Success Logout'], 200);
     }
 }
