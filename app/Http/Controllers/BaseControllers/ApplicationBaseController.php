@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\BaseControllers;
 
 use App\Http\Controllers\Controller;
+use App\Services\Applications\ApplicationService;
 use App\Services\LogService;
 use App\Services\UsersTaskRoleService;
 use Illuminate\Http\Request;
@@ -11,9 +12,13 @@ class ApplicationBaseController extends Controller
 {
     protected UsersTaskRoleService $usersTaskRoleService;
 
-    public function __construct(UsersTaskRoleService $usersTaskRoleService)
+    protected ApplicationService $applicationService;
+
+    public function __construct(UsersTaskRoleService $usersTaskRoleService, ApplicationService $applicationService)
     {
         $this->usersTaskRoleService = $usersTaskRoleService;
+        $this->applicationService = $applicationService;
+
     }
 
     protected function logRequest(Request $request, string $message = 'Request Received')

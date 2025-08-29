@@ -3,7 +3,6 @@
 namespace App\Models\EForm;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Task extends Model
 {
@@ -23,8 +22,8 @@ class Task extends Model
         'updated_at',
     ];
 
-    public function taskRole(): HasOne
+    public function taskRole()
     {
-        return $this->hasOne(TaskRole::class, 'task_role_id');
+        return $this->belongsTo(TaskRole::class, 'task_role_id');
     }
 }
