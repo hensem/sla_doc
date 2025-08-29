@@ -54,10 +54,10 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::put('/update_app_task_pic', [TaskController::class, 'updateAppTaskPic']);
 
             // TASK ASSIGNMENT
-            Route::get('/get_ta_setting_details/{task_role_id}', [UsersTaskRoleController::class, 'index']);
-            Route::put('/update_auto_assignment/{taa_id}', [UsersTaskRoleController::class, 'index']);
-            Route::put('/update_user_on_duty/{od_id}', [UsersTaskRoleController::class, 'index']);
-            Route::get('/get_ta_log/{task_role_id}', [UsersTaskRoleController::class, 'index']);
+            Route::get('/get_ta_setting_details/{taskRoleID}', [TaskController::class, 'getTaSettingDetails']);
+            Route::put('/update_auto_assignment', [TaskController::class, 'updateAutoAssignment']);
+            Route::put('/update_user_on_duty', [TaskController::class, 'updateUserOnDuty']);
+            Route::get('/get_ta_log/{taskRoleID}', [TaskController::class, 'getTaLog']);
 
         });
     });
