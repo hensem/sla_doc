@@ -21,4 +21,9 @@ class UserOnDuty extends Model
         'updated_by',
         'updated_at',
     ];
+
+    public function applicationTask()
+    {
+        return $this->hasMany(ApplicationTask::class, 'app_task_pic', 'user_id');
+    }
 }

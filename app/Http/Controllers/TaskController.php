@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\BaseControllers\TaskBaseController;
 use App\Http\Requests\Task\AddTaskRequest;
 use App\Http\Requests\Task\UpdateAppTaskStatusRequest;
+use App\Http\Requests\Task\UpdateAutoAssignmentRequest;
 use App\Http\Requests\Task\UpdateTaskRequest;
+use App\Http\Requests\Task\UpdateUserOnDutyRequest;
 use App\Services\LogService;
 use Exception;
+use Illuminate\Support\Arr;
 
 class TaskController extends TaskBaseController
 {
@@ -109,6 +112,103 @@ class TaskController extends TaskBaseController
             LogService::error('updateAppTaskPic Error', $e->getMessage());
 
             return response()->toAdmin([], 'Action fail, Please check log', 500);
+        }
+    }
+
+    public function getTaSettingDetails($taskRoleID)
+    {
+        LogService::info('getTaSettingDetails init', ['request_class' => static::class, 'task_role_id' => $taskRoleID]);
+        try {
+            // $resultArr = $this->taskService->queryTaskAssignmentSettingDetails($taskRoleID);
+            $resp = $this->taskService->queryTaSettingDetails($taskRoleID);
+            if ($resp && count($resp) > 0) {
+                LogService::info('getTaSettingDetails success', $resp);
+
+                return response()->json($resp, 200);
+            }
+
+            LogService::warning('No Task Assignment details found', []);
+
+            return response()->json([], 200);
+
+        } catch (Exception $e) {
+            LogService::error('getTaSettingDetails Error', $e->getMessage());
+
+            return response()->toAdmin([], 'Action fail, Please check log.', 500);
+        }
+    }
+
+    public function updateAutoAssignment(UpdateAutoAssignmentRequest $validated)
+    {
+        LogService::info('updateAutoAssignment init', ['request_class' => static::class, 'request' => $validated->all()]);
+        try {
+            $taskRoleId = $this->taskService->updateAutoAssignVal($validated);
+
+            if ($taskRoleId > 0) {
+                $resp = [
+                    'task_role_id' => $taskRoleId,
+                ];
+                LogService::info('updateAutoAssignment success', $resp);
+
+                return response()->toAdmin($resp, 'Success.', 200);
+            }
+
+            LogService::warning('No taa_id found', []);
+
+            return response()->toAdmin([], 'No Application Task Found.', 200);
+
+        } catch (Exception $e) {
+            LogService::error('updateAutoAssignment Error', $e->getMessage());
+
+            return response()->toAdmin([], 'Action fail, Please check log.', 500);
+        }
+    }
+
+    public function updateUserOnDuty(UpdateUserOnDutyRequest $validated)
+    {
+        LogService::info('updateUserOnDuty init', ['request_class' => static::class, 'request' => $validated->all()]);
+        try {
+            $resultArr = $this->taskService->updateUserOnDuty($validated);
+
+            if (Arr::accessible($resultArr) && Arr::has($resultArr, ['od_id', 'task_role_id', 'user_id'])) {
+                LogService::info('updateUserOnDuty success', $resultArr);
+
+                return response()->toAdmin($resultArr, 'Success.', 200);
+            }
+
+            LogService::warning('No od_id found', []);
+
+            return response()->toAdmin([], 'No user on duty Found.', 200);
+
+        } catch (Exception $e) {
+            LogService::error('updateUserOnDuty Error', $e->getMessage());
+
+            return response()->toAdmin([], 'Action fail, Please check log.', 500);
+        }
+    }
+
+    public function getTaLog($taskRoleID)
+    {
+        LogService::info('getTaLog init', ['request_class' => static::class, 'task_role_id' => $taskRoleID]);
+        try {
+            $resultArr = $this->taskService->queryTaskAssignmentLog($taskRoleID);
+            if ($resultArr && count($resultArr) > 0) {
+                $resp = [
+                    'task' => $resultArr,
+                ];
+                LogService::info('getTaLog success', $resp);
+
+                return response()->json($resp, 200);
+            }
+
+            LogService::warning('No Task Assignment Log found', []);
+
+            return response()->json([], 200);
+
+        } catch (Exception $e) {
+            LogService::error('getTaLog Error', $e->getMessage());
+
+            return response()->toAdmin([], 'Action fail, Please check log.', 500);
         }
     }
 }

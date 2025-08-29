@@ -3,14 +3,22 @@
 namespace App\Services\Task;
 
 use App\Models\EForm\ApplicationTask;
+use App\Models\EForm\TaskAssignmentLog;
+use App\Models\EForm\TaskAutoAssignment;
+use App\Models\EForm\UserOnDuty;
+use App\Services\LogService;
+use Illuminate\Support\Arr;
 
 class TaskService
 {
     public $iamUserID = '';
 
+    public $iamUserEmail = '';
+
     public function __construct()
     {
         $this->iamUserID = auth()->user()->id;
+        $this->iamUserEmail = auth()->user()->email;
     }
 
     public function queryAppTaskListing()
@@ -29,7 +37,7 @@ class TaskService
 
     public function createApplicationTask($data)
     {
-        $appTaskAssignedBy = $data->app_task_assigned_by ?? auth()->user()->email;
+        $appTaskAssignedBy = $data->app_task_assigned_by ?? $this->iamUserEmail;
         $appTaskAssignedAt = $data->app_task_assigned_at ?? date('Y-m-d H:i:s');
 
         // create
@@ -92,5 +100,128 @@ class TaskService
         }
 
         return $resultArr;
+    }
+
+    public function queryTaskAssignmentDetail($taskRoleId = '')
+    {
+        try {
+            $q = TaskAutoAssignment::when($taskRoleId, function ($query, $taskRoleIdVal) {
+                return $query->where('task_role_id', $taskRoleIdVal);
+            })
+                ->first();
+
+            return $q ? $q->toArray() : [];
+        } catch (Exception $e) {
+            LogService::error('queryTaskAssignmentDetail Error', $e->getMessage());
+        }
+
+        return false;
+    }
+
+    public function queryUserOnDuty($taskRoleId = '')
+    {
+        try {
+            $q = UserOnDuty::withCount([
+                'applicationTask as total_task' => function ($q) {
+                    $q->where(function ($q) {
+                        $q->whereNull('app_task_completed_at')
+                            ->orWhere('app_task_completed_at', '0000-00-00 00:00:00');
+                    });
+                },
+            ])
+                ->when($taskRoleId > 0, function ($query, $taskRoleId) {
+                    return $query->where('task_role_id', $taskRoleId);
+                })
+                ->get();
+
+            return $q->isEmpty() ? [] : $q->toArray();
+        } catch (Exception $e) {
+            LogService::error('queryUserOnDuty Error', $e->getMessage());
+        }
+
+        return false;
+    }
+
+    public function queryTaSettingDetails($taskRoleId = '')
+    {
+        if ($taskRoleId == '') {
+            return false;
+        }
+
+        $taskAssingmentArr = $this->queryTaskAssignmentDetail($taskRoleId);
+        $userOnDutyArr = $this->queryUserOnDuty($taskRoleId);
+
+        // massage data
+
+        if (Arr::accessible($taskAssingmentArr) && Arr::has($taskAssingmentArr, ['taa_id', 'task_role_id', 'auto_assign'])) {
+            $result = [
+                'auto_assign' => [
+                    'taa_id' => $taskAssingmentArr['taa_id'],
+                    'task_role_id' => $taskAssingmentArr['task_role_id'],
+                    'value' => $taskAssingmentArr['auto_assign'],
+                ],
+            ];
+
+            if (Arr::accessible($userOnDutyArr) && count($userOnDutyArr) > 0) {
+                $result['user'] = collect($userOnDutyArr)->map(function ($item) {
+                    return collect($item)
+                        ->only(['od_id', 'on_duty', 'user_id', 'total_task'])
+                        ->merge(['usr_fullname' => $item['user_id']])
+                        ->toArray();
+                })->toArray();
+            }
+
+            return $result;
+        }
+
+        return false;
+    }
+
+    public function updateAutoAssignVal($data)
+    {
+        // find
+        $qTaskAutoAssign = TaskAutoAssignment::where('taa_id', $data->taa_id)->first();
+
+        // update if found data
+        if ($qTaskAutoAssign) {
+            $qTaskAutoAssign->auto_assign = $data->auto_assign;
+            $qTaskAutoAssign->updated_by = $this->iamUserEmail;
+            $qTaskAutoAssign->updated_at = date('Y-m-d H:i:s');
+            $qTaskAutoAssign->save();
+
+            return $qTaskAutoAssign->task_role_id;
+        }
+
+        return false;
+    }
+
+    public function updateUserOnDuty($data)
+    {
+        // find
+        $qUserOnDuty = UserOnDuty::where('od_id', $data->od_id)->first();
+
+        // update if found data
+        if ($qUserOnDuty) {
+            $qUserOnDuty->on_duty = $data->on_duty;
+            $qUserOnDuty->updated_by = $this->iamUserID;
+            $qUserOnDuty->updated_at = date('Y-m-d H:i:s');
+            $qUserOnDuty->save();
+
+            return ['od_id' => $qUserOnDuty->od_id, 'task_role_id' => $qUserOnDuty->task_role_id, 'user_id' => $qUserOnDuty->user_id];
+        }
+
+        return false;
+    }
+
+    public function queryTaskAssignmentLog($taskRoleId = '')
+    {
+        $q = TaskAssignmentLog::leftJoin('task', 'task.task_id', 'task_assignment_log.task_id')
+            ->when($taskRoleId, function ($query, $taskRoleIdVal) {
+                return $query->where('task.task_role_id', $taskRoleIdVal);
+            })
+            ->select('task_assignment_log.tal_id', 'task_assignment_log.applications_id', 'task_assignment_log.task_id', 'task_assignment_log.app_task_assigned_to', 'task_assignment_log.app_task_assigned_by', 'task_assignment_log.app_task_assigned_at')
+            ->get()->toArray();
+
+        return $q;
     }
 }
