@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Applications\ApplicationController;
 use App\Http\Controllers\BaseControllers\AuthController;
 use App\Http\Controllers\FallbackController;
 use App\Http\Controllers\TaskController;
@@ -40,6 +41,11 @@ Route::middleware(['request.addRequestID'])->group(function () {
 
             // Route To Get List Users by Task Role ID
             Route::get('/get_iamusers_list_by_role', [UsersTaskRoleController::class, 'getUsersRoleList']);
+
+            // Application
+            Route::post('/get_app_list', [ApplicationController::class, 'getApplicationList']);
+            Route::get('/get_app_details', [ApplicationController::class, 'getApplicationDetails']);
+            Route::put('/update_app_status', [ApplicationController::class, 'updateApplicationStatus']);
 
             // TASK
             Route::get('/get_app_task_list', [TaskController::class, 'index']);

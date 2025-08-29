@@ -36,4 +36,18 @@ class UsersTaskRoleService
         }
 
     }
+
+    public function getUserRole()
+    {
+        try {
+
+            $userRoleIdArr = collect(auth()->user()->roleUserList)->pluck('role_id');
+
+            return TaskRole::where('user_role_id', $userRoleIdArr)->value('task_role_id');
+
+        } catch (Exception $e) {
+
+            throw new Exception('Failed to fetch role from service.');
+        }
+    }
 }
