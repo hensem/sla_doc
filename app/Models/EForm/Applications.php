@@ -2,6 +2,7 @@
 
 namespace App\Models\EForm;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class Applications extends Model
@@ -13,6 +14,8 @@ class Applications extends Model
     protected $primaryKey = 'applications_id';
 
     public $timestamps = false;
+
+    protected $appends = ['application_sla'];
 
     protected $fillable = [
         'bulk_import_master_batch_infos_id',
@@ -161,4 +164,50 @@ class Applications extends Model
         'source',
         'git_link',
     ];
+
+    public function channelOfferMerchantDetails()
+    {
+        return $this->hasOne(ChannelOfferMerchantDetails::class, 'applications_id', 'applications_id')
+            ->whereNotIn('channel_enabled', ['Deleted', 'Error'])
+            ->latestOfMany('channel_offer_details_ino');
+    }
+
+    public function applicationTask()
+    {
+        return $this->hasOne(ApplicationTask::class, 'applications_id', 'applications_id')
+            ->whereNull('app_task_completed_at');
+    }
+
+    public function byUser()
+    {
+        return $this->belongsTo(SysUser::class, 'uid', 'uid');
+    }
+
+    public function task()
+    {
+        return $this->hasOneThrough(
+            Task::class,
+            ApplicationTask::class,
+            'applications_id',
+            'task_id',
+            'applications_id',
+            'task_id'
+        );
+    }
+
+    public function bankInfos()
+    {
+        return $this->hasOne(BankInfos::class, 'applications_id', 'applications_id')
+            ->where('deleted', '0');
+    }
+
+    public function getApplicationSlaAttribute()
+    {
+        if ($this->modify_date && $this->submit_date) {
+            return (int) Carbon::parse($this->submit_date)
+                ->diffInDays(Carbon::parse($this->modify_date));
+        }
+
+        return null;
+    }
 }

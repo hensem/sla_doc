@@ -3,6 +3,7 @@
 use App\Http\Controllers\Applications\ApplicationController;
 use App\Http\Controllers\BaseControllers\AuthController;
 use App\Http\Controllers\FallbackController;
+use App\Http\Controllers\ReviewComment\ReviewCommentController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\UsersRole\UsersTaskRoleController;
 use Illuminate\Http\Request;
@@ -46,6 +47,12 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::post('/get_app_list', [ApplicationController::class, 'getApplicationList']);
             Route::get('/get_app_details', [ApplicationController::class, 'getApplicationDetails']);
             Route::put('/update_app_status', [ApplicationController::class, 'updateApplicationStatus']);
+
+            // Review Comment
+            Route::post('/get_review_comment', [ReviewCommentController::class, 'getReviewComment']);
+            Route::post('/add_review_comment', [ReviewCommentController::class, 'addReviewComment']);
+            Route::put('/update_app_review_comment', [ReviewCommentController::class, 'updateReviewComment']);
+            Route::put('/delete_app_review_comment', [ReviewCommentController::class, 'deleteReviewComment']);
 
             // TASK
             Route::get('/get_app_task_list', [TaskController::class, 'index']);
