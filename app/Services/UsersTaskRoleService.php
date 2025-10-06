@@ -19,7 +19,7 @@ class UsersTaskRoleService
 
             $usersRoleId = TaskRole::where('task_role_id', $roleId)->first('user_role_id');
             $userRoleIds = preg_split('/[,\.\s]+/', $usersRoleId->user_role_id);
-            $usersId = RoleUser::whereIn('role_id', $userRoleIds)->where('active', 1)->pluck('userID');
+            $usersId = RoleUser::whereIn('role_id', $userRoleIds)->where('active', '1')->pluck('userID');
             $users = IamUser::whereIn('id', $usersId)->pluck('email', 'id');
 
             $formattedUsers = $users->map(function ($email) {

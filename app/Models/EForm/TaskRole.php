@@ -21,4 +21,9 @@ class TaskRole extends Model
         'created_at',
         'updated_at',
     ];
+
+    public function task()
+    {
+        return $this->hasMany(Task::class, 'task_role_id', 'task_role_id');
+    }
 }
