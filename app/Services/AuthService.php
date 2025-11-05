@@ -55,7 +55,7 @@ class AuthService
                 Cache::set('jwt_token:'.$userId, $token, $cacheTTL);
             } catch (\Exception $e) {
                 // Log the error
-                LogService::error('Redis Fail', $e->getMessage());
+                LogService::error('Redis Fail - login '.__LINE__, $e->getMessage());
 
                 return false;
             }
@@ -75,7 +75,19 @@ class AuthService
             JWTFactory::setTTL(config('app.jwt_expired'));
             $newToken = JWTAuth::parseToken()->refresh();
 
-            return $newToken;
+            $userId = auth()->id();
+            $cacheTTL = now()->addMinutes(config('app.jwt_expired'));
+            try {
+                // Attempt to store token in Redis
+                Cache::set('jwt_token:'.$userId, $newToken, $cacheTTL);
+            } catch (\Exception $e) {
+                // Log the error
+                LogService::error('Redis Fail - refreshToken '.__LINE__, $e->getMessage());
+
+                return false;
+            }
+
+            return Cache::get('jwt_token:'.$userId);
         } catch (JWTException $e) {
             return false;
         }

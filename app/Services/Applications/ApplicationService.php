@@ -308,10 +308,11 @@ class ApplicationService
 
         // update if found data
         if ($qAppStatus) {
-
-            $qAppStatus->modify_date = date('Y-m-d H:i:s');
-            $qAppStatus->application_status = $data->status;
-            $qAppStatus->save();
+            $updatedArr = [
+                'modify_date' => date('Y-m-d H:i:s'),
+                'application_status' => $data->status,
+            ];
+            Applications::where('applications_id', $data->applications_id)->update($updatedArr);
 
             return $qAppStatus->applications_id;
         }
