@@ -64,25 +64,19 @@ class ReviewCommentService
 
     public function updateReviewComment($data)
     {
-
         $updatedBy = auth()->user()->email;
-
         $qReviewCommentUpdate = ReviewComment::where('rc_id', $data->rc_id)->first();
-
         if ($qReviewCommentUpdate) {
-
+            $updatedArr = [
+                'updated_by' => $updatedBy,
+            ];
             if (isset($data->comment)) {
-
-                $qReviewCommentUpdate->comment = $data->comment;
-
+                $updatedArr['comment'] = $data->comment;
             }
             if (isset($data->is_deleted)) {
-
-                $qReviewCommentUpdate->is_deleted = $data->is_deleted;
+                $updatedArr['is_deleted'] = $data->is_deleted;
             }
-
-            $qReviewCommentUpdate->updated_by = $updatedBy;
-            $qReviewCommentUpdate->save();
+            ReviewComment::where('rc_id', $data->rc_id)->update($updatedArr);
 
             return [
                 'applications_id' => $qReviewCommentUpdate->applications_id,
@@ -91,21 +85,18 @@ class ReviewCommentService
         }
 
         return false;
-
     }
 
     public function deleteReviewComment($data)
     {
-
         $deleteBy = auth()->user()->email;
-
         $qReviewCommentDelete = ReviewComment::where('rc_id', $data->rc_id)->first();
-
         if ($qReviewCommentDelete) {
-
-            $qReviewCommentDelete->is_deleted = 'Y';
-            $qReviewCommentDelete->updated_by = $deleteBy;
-            $qReviewCommentDelete->save();
+            $updatedArr = [
+                'is_deleted' => 'Y',
+                'updated_by' => $deleteBy,
+            ];
+            ReviewComment::where('rc_id', $data->rc_id)->update($updatedArr);
 
             return [
                 'applications_id' => $qReviewCommentDelete->applications_id,
@@ -114,6 +105,5 @@ class ReviewCommentService
         }
 
         return false;
-
     }
 }

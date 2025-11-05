@@ -211,4 +211,40 @@ class TaskController extends TaskBaseController
             return response()->toAdmin([], 'Action fail, Please check log.', 500);
         }
     }
+
+    public function getAppTaskByAppID($applicationsID)
+    {
+        LogService::info('getAppTaskByAppID init', ['request_class' => static::class, 'applications_id' => $applicationsID]);
+        try {
+            $resultArr = $this->taskService->queryAppTaskByAppID($applicationsID);
+            if ($resultArr && count($resultArr) > 0) {
+                $resp = [];
+                foreach ($resultArr ?? [] as $r) {
+                    $resp[] = [
+                        'applications_id' => $r->applications_id,
+                        'task_id' => $r->task_id,
+                        'task_name' => $r->task_name,
+                        'app_task_status' => $r->app_task_status,
+                        'task_role_name' => $r->task_role_name,
+                        'app_task_pic' => $r->app_task_pic,
+                        'app_task_assigned_at' => $r->app_task_assigned_at,
+                        'app_task_completed_at' => $r->app_task_completed_at,
+                    ];
+                }
+
+                LogService::info('getAppTaskByAppID success', $resp);
+
+                return response()->json($resp, 200);
+            }
+
+            LogService::warning('No Application Task by applications_id found', []);
+
+            return response()->json([], 200);
+
+        } catch (Exception $e) {
+            LogService::error('getAppTaskByAppID Error', $e->getMessage());
+
+            return response()->toAdmin([], 'Action fail, Please check log.', 500);
+        }
+    }
 }

@@ -24,7 +24,6 @@ class TaskService
     public function queryAppTaskListing()
     {
         $userRoleIdArr = collect(auth()->user()->roleUserList)->pluck('role_id');
-
         $q = ApplicationTask::select('application_task.*', 'task_role.task_role_name', 'task.task_name')
             ->leftJoin('task', 'application_task.task_id', 'task.task_id')
             ->leftJoin('task_role', 'task.task_role_id', 'task_role.task_role_id')
@@ -60,11 +59,13 @@ class TaskService
 
         // update if found data
         if ($qAppTaskUpdt) {
+            $updatedArr = [
+                'app_task_status' => $data->app_task_status,
+            ];
             if ($data->app_task_status == 'Completed') {
-                $qAppTaskUpdt->app_task_completed_at = $data->app_task_completed_at ?? date('Y-m-d H:i:s');
+                $updatedArr['app_task_completed_at'] = $data->app_task_completed_at ?? date('Y-m-d H:i:s');
             }
-            $qAppTaskUpdt->app_task_status = $data->app_task_status;
-            $qAppTaskUpdt->save();
+            ApplicationTask::where('applications_id', $data->applications_id)->where('task_id', $data->task_id)->update($updatedArr);
 
             return $qAppTaskUpdt->applications_id;
         }
@@ -75,18 +76,18 @@ class TaskService
     public function updateApplicationTaskPIC($dataArr)
     {
         $resultArr = [];
-
         foreach ($dataArr->data ?? [] as $r) {
             $qAppTaskUpdt = ApplicationTask::where('applications_id', $r['applications_id'])->where('task_id', $r['task_id'])->first();
 
             $rowMessage = 'No Application Task found';
-
             if ($qAppTaskUpdt) {
-                $qAppTaskUpdt->app_task_pic = $r['app_task_pic'];
-                $qAppTaskUpdt->app_task_assigned_by = $r['app_task_assigned_by'];
-                $qAppTaskUpdt->app_task_assigned_at = $r['app_task_assigned_at'];
-                $qAppTaskUpdt->app_task_status = $r['app_task_status'];
-                $qAppTaskUpdt->save();
+                $updatedArr = [
+                    'app_task_pic' => $r['app_task_pic'],
+                    'app_task_assigned_by' => $r['app_task_assigned_by'],
+                    'app_task_assigned_at' => $r['app_task_assigned_at'],
+                    'app_task_status' => $r['app_task_status'],
+                ];
+                ApplicationTask::where('applications_id', $r['applications_id'])->where('task_id', $r['task_id'])->update($updatedArr);
                 $rowMessage = 'Info updated';
             }
 
@@ -152,7 +153,6 @@ class TaskService
         $userOnDutyArr = $this->queryUserOnDuty($taskRoleId);
 
         // massage data
-
         if (Arr::accessible($taskAssingmentArr) && Arr::has($taskAssingmentArr, ['taa_id', 'task_role_id', 'auto_assign'])) {
             $result = [
                 'auto_assign' => [
@@ -184,10 +184,12 @@ class TaskService
 
         // update if found data
         if ($qTaskAutoAssign) {
-            $qTaskAutoAssign->auto_assign = $data->auto_assign;
-            $qTaskAutoAssign->updated_by = $this->iamUserEmail;
-            $qTaskAutoAssign->updated_at = date('Y-m-d H:i:s');
-            $qTaskAutoAssign->save();
+            $updatedArr = [
+                'auto_assign' => $data->auto_assign,
+                'updated_by' => $this->iamUserEmail,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ];
+            TaskAutoAssignment::where('taa_id', $data->taa_id)->update($updatedArr);
 
             return $qTaskAutoAssign->task_role_id;
         }
@@ -202,10 +204,12 @@ class TaskService
 
         // update if found data
         if ($qUserOnDuty) {
-            $qUserOnDuty->on_duty = $data->on_duty;
-            $qUserOnDuty->updated_by = $this->iamUserID;
-            $qUserOnDuty->updated_at = date('Y-m-d H:i:s');
-            $qUserOnDuty->save();
+            $updatedArr = [
+                'on_duty' => $data->on_duty,
+                'updated_by' => $this->iamUserID,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ];
+            UserOnDuty::where('od_id', $data->od_id)->update($updatedArr);
 
             return ['od_id' => $qUserOnDuty->od_id, 'task_role_id' => $qUserOnDuty->task_role_id, 'user_id' => $qUserOnDuty->user_id];
         }
@@ -221,6 +225,20 @@ class TaskService
             })
             ->select('task_assignment_log.tal_id', 'task_assignment_log.applications_id', 'task_assignment_log.task_id', 'task_assignment_log.app_task_assigned_to', 'task_assignment_log.app_task_assigned_by', 'task_assignment_log.app_task_assigned_at')
             ->get()->toArray();
+
+        return $q;
+    }
+
+    public function queryAppTaskByAppID($applicationsID = '')
+    {
+        $q = ApplicationTask::select('application_task.*', 'task_role.task_role_name', 'task.task_name')
+            ->leftJoin('task', 'application_task.task_id', 'task.task_id')
+            ->leftJoin('task_role', 'task.task_role_id', 'task_role.task_role_id')
+            ->when($applicationsID, function ($query, $applicationsIDVal) {
+                return $query->where('applications_id', $applicationsIDVal);
+            })
+            ->orderBy('application_task.created_at', 'DESC')
+            ->get();
 
         return $q;
     }
