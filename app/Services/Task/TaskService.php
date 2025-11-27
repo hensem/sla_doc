@@ -7,6 +7,7 @@ use App\Models\EForm\TaskAssignmentLog;
 use App\Models\EForm\TaskAutoAssignment;
 use App\Models\EForm\UserOnDuty;
 use App\Services\LogService;
+use App\Services\UsersTaskRoleService;
 use Illuminate\Support\Arr;
 
 class TaskService
@@ -39,12 +40,18 @@ class TaskService
         $appTaskAssignedBy = $data->app_task_assigned_by ?? $this->iamUserEmail;
         $appTaskAssignedAt = $data->app_task_assigned_at ?? date('Y-m-d H:i:s');
 
+        // Suggest PIC if empty
+        $appTaskPic = $data->app_task_pic;
+        if (empty($appTaskPic)) {
+            $appTaskPic = app(UsersTaskRoleService::class)->getSuggestedTaskPic($data->applications_id, $data->task_id);
+        }
+
         // create
         $qAppTaskInsert = new ApplicationTask;
         $qAppTaskInsert->applications_id = $data->applications_id;
         $qAppTaskInsert->task_id = $data->task_id;
-        $qAppTaskInsert->app_task_pic = $data->app_task_pic;
-        $qAppTaskInsert->app_task_assigned_bys = $appTaskAssignedBy;
+        $qAppTaskInsert->app_task_pic = $appTaskPic;
+        $qAppTaskInsert->app_task_assigned_by = $appTaskAssignedBy;
         $qAppTaskInsert->app_task_assigned_at = $appTaskAssignedAt;
         $qAppTaskInsert->app_task_status = $data->app_task_status;
         $qAppTaskInsert->save();
