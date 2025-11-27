@@ -1,6 +1,12 @@
 <?php
 
 use App\Http\Controllers\Applications\ApplicationController;
+use App\Http\Controllers\Applications\BankController;
+use App\Http\Controllers\Applications\ChannelController;
+use App\Http\Controllers\Applications\DeviceController;
+use App\Http\Controllers\Applications\DirectorController;
+use App\Http\Controllers\Applications\StoreChannelController;
+use App\Http\Controllers\Applications\StoreController;
 use App\Http\Controllers\BaseControllers\AuthController;
 use App\Http\Controllers\FallbackController;
 use App\Http\Controllers\ReviewComment\ReviewCommentController;
@@ -43,25 +49,59 @@ Route::middleware(['request.addRequestID'])->group(function () {
             // Route To Get List Users by Task Role ID
             Route::get('/get_iamusers_list_by_role', [UsersTaskRoleController::class, 'getUsersRoleList']);
 
-            // Application
+            // 1.0 Application
             Route::post('/get_app_list', [ApplicationController::class, 'getApplicationList']);
             Route::get('/get_app_details', [ApplicationController::class, 'getApplicationDetails']);
             Route::put('/update_app_status', [ApplicationController::class, 'updateApplicationStatus']);
 
-            // Review Comment
+            // 2.0 Business Information
+            Route::get('/get_app_business_info/{applicationsID}', [ApplicationController::class, 'getApplicationBusinessInfo']);
+            Route::put('/update_app_details', [ApplicationController::class, 'updateApplicationBusinessInfo']);
+
+            // 3.0 Stores Information
+            Route::get('/get_app_stores_info_list/{applicationsID}', [StoreController::class, 'getApplicationStoresInfoList']);
+            Route::put('/update_app_stores_info', [StoreController::class, 'updateApplicationStoresInfo']);
+
+            // 4.0 Device Information
+            Route::get('/get_app_device_info/{applicationsID}', [DeviceController::class, 'getApplicationDeviceInfo']);
+            Route::put('/update_app_device_info', [DeviceController::class, 'updateApplicationDeviceInfo']);
+
+            // 5.0 Key Contact Person Information
+            Route::get('/get_app_key_contact_person_info/{applicationsID}', [ApplicationController::class, 'getApplicationKeyContactPersonInfo']);
+            Route::put('/update_app_key_contact_person_info', [ApplicationController::class, 'updateApplicationKeyContactPersonInfo']);
+
+            // 6.0 Director Information
+            Route::get('/get_app_director_info/{applicationsID}', [DirectorController::class, 'getApplicationDirectorInfo']);
+            Route::put('/update_app_director_info', [DirectorController::class, 'updateApplicationDirectorInfo']);
+
+            // 7.0 Bank Information
+            Route::get('/get_app_bank_info/{applicationsID}', [BankController::class, 'getApplicationBankInfo']);
+            Route::put('/update_app_bank_info', [BankController::class, 'updateApplicationBankInfo']);
+
+            // 8.0 Renewal Fee Information
+            Route::get('/get_app_renewal_fees_info/{applicationsID}', [ApplicationController::class, 'getApplicationRenewalFeesInfo']);
+            Route::put('/update_app_renewal_fees_info', [ApplicationController::class, 'updateApplicationRenewalFeesInfo']);
+
+            // 9.0 Channel Information
+            Route::get('/get_app_channel_info/{applicationsID}', [ChannelController::class, 'getApplicationChannelInfo']);
+
+            // 10.0 Store Channel Information
+            Route::get('/get_app_store_channel_info/{applicationsID}', [StoreChannelController::class, 'getApplicationStoreChannelInfo']);
+
+            // 15.0 Review Comment
             Route::post('/get_review_comment', [ReviewCommentController::class, 'getReviewComment']);
             Route::post('/add_review_comment', [ReviewCommentController::class, 'addReviewComment']);
             Route::put('/update_app_review_comment', [ReviewCommentController::class, 'updateReviewComment']);
             Route::put('/delete_app_review_comment', [ReviewCommentController::class, 'deleteReviewComment']);
 
-            // TASK
+            // 12.0 TASK
             Route::get('/get_app_task_list', [TaskController::class, 'index']);
             Route::post('/add_app_task', [TaskController::class, 'addAppTask']);
             Route::put('/update_app_task_status', [TaskController::class, 'updateAppTaskStatus']);
             Route::put('/update_app_task_pic', [TaskController::class, 'updateAppTaskPic']);
             Route::get('/get_app_task_by_appID/{applicationsID}', [TaskController::class, 'getAppTaskByAppID']);
 
-            // TASK ASSIGNMENT
+            // 13.0 TASK ASSIGNMENT
             Route::get('/get_ta_setting_details/{taskRoleID}', [TaskController::class, 'getTaSettingDetails']);
             Route::put('/update_auto_assignment', [TaskController::class, 'updateAutoAssignment']);
             Route::put('/update_user_on_duty', [TaskController::class, 'updateUserOnDuty']);

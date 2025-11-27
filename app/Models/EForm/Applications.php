@@ -201,6 +201,16 @@ class Applications extends Model
             ->where('deleted', '0');
     }
 
+    public function storeInfos()
+    {
+        return $this->hasMany(StoreInfo::class, 'applications_id', 'applications_id');
+    }
+
+    public function directorInfos()
+    {
+        return $this->hasMany(DirectorInfo::class, 'applications_id', 'applications_id');
+    }
+
     public function getApplicationSlaAttribute()
     {
         if ($this->modify_date && $this->submit_date) {

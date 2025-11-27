@@ -155,7 +155,7 @@ class ApplicationService
                 } else {
                     $appList->whereHas('task.taskRole', function ($q) use ($activeRoleId) {
                         $q->where('task_role_id', $activeRoleId);
-                    })->whereHas('application_task', function ($q) {
+                    })->whereHas('applicationTask', function ($q) {
                         $q->whereNotNull('task_id')
                             ->whereNull('app_task_completed_at');
                     });
@@ -315,6 +315,206 @@ class ApplicationService
             Applications::where('applications_id', $data->applications_id)->update($updatedArr);
 
             return $qAppStatus->applications_id;
+        }
+
+        return false;
+    }
+
+    public function getApplicationBusinessInfo(int $applicationsId): array
+    {
+        try {
+            $application = Applications::leftJoin('sys_company_types', 'sys_company_types.company_types_id', '=', 'applications.company_types_id')
+                ->where('applications.applications_id', $applicationsId)
+                ->select('applications.*', 'sys_company_types.company_types_title')
+                ->first();
+
+            if (! $application) {
+                return [];
+            }
+
+            // Map the application data to the desired response format
+            $businessInfo = [
+                'applications_id' => $application->applications_id,
+                'sign_up_as' => explode(',', $application->sign_up_as), // Assuming comma-separated enum values
+                'entity_type' => $application->entity_type,
+                'company' => $application->company,
+                'compRegNo' => $application->compRegNo,
+                'compRegNo_old' => $application->compRegNo_old,
+                'company_types_title' => $application->company_types_title,
+                'transaction_type' => $application->transaction_type,
+                'terminal_owner' => $application->terminal_owner,
+                'terminal_vendor' => $application->terminal_vendor,
+                'merchant_size_category' => $application->merchant_size_category,
+                'brand_name' => $application->brand_name,
+                'monthly_sales' => $application->monthly_sales,
+                'average_billsize' => $application->average_billsize,
+                'is_local_settlement' => $application->is_local_settlement,
+                'domain' => $application->domain,
+                'domain_organization' => $application->domain_organization,
+                'address' => $application->address,
+                'postcode' => $application->postcode,
+                'country_id' => $application->country_id,
+                'state' => $application->state,
+                'city' => $application->city,
+                'operating_address' => $application->operating_address,
+                'operating_postcode' => $application->operating_postcode,
+                'operating_country_id' => $application->operating_country_id,
+                'operating_state' => $application->operating_state,
+                'operating_city' => $application->operating_city,
+                'phone' => $application->phone,
+                'incorporation_date' => $application->incorporation_date,
+                'business_types' => $application->business_type,
+                'business_type_details' => $application->business_type_details,
+                'business_type_description' => $application->business_type_description,
+                'git_link' => $application->git_link,
+                'parent' => $application->parent,
+                'device_type_remark' => $application->device_type_remark,
+                'application_type' => $application->application_type,
+                'creation_flow' => $application->creation_flow,
+                'incoming' => $application->incoming,
+                'merchantID' => $application->merchantID,
+                'create_date' => $application->create_date,
+                'modify_date' => $application->modify_date,
+                'application_status' => $application->application_status,
+                'application_status_by' => $application->application_status_by,
+                'sales_pic' => $application->sales_pic,
+                'econtract' => $application->econtract,
+            ];
+
+            return $businessInfo;
+
+        } catch (Exception $e) {
+            throw new Exception('Failed to fetch details of business info.');
+        }
+    }
+
+    public function updateApplicationBusinessInfo($data)
+    {
+        // find
+        $application = Applications::find($data->applications_id);
+
+        // update if found data
+        if ($application) {
+            $updatedArr = [
+                'modify_date' => date('Y-m-d H:i:s'),
+            ];
+
+            // Dynamically add fields from $data to $updatedArr
+            foreach ($data->validated() as $key => $value) {
+                if ($key !== 'applications_id') { // applications_id is used for finding, not updating directly
+                    // Handle specific fields that might need transformation
+                    if ($key === 'sign_up_as' && is_array($value)) {
+                        $updatedArr[$key] = implode(',', $value);
+                    } else {
+                        $updatedArr[$key] = $value;
+                    }
+                }
+            }
+
+            Applications::where('applications_id', $data->applications_id)->update($updatedArr);
+
+            return $application->applications_id;
+        }
+
+        return false;
+    }
+
+    public function getApplicationKeyContactPersonInfo(int $applicationsId): array
+    {
+        try {
+            $application = Applications::find($applicationsId);
+
+            if (! $application) {
+                return [];
+            }
+
+            // Map the application data to the desired response format
+            $keyContactPersonInfo = [
+                'applications_id' => $application->applications_id,
+                'PIC' => $application->PIC,
+                'picEmail' => $application->picEmail,
+                'picEmail2' => $application->picEmail2,
+                'displayEmail' => $application->displayEmail,
+                'displayPhone' => $application->displayPhone,
+                'picMobile' => $application->picMobile,
+                'picDesignation' => $application->picDesignation,
+            ];
+
+            return $keyContactPersonInfo;
+
+        } catch (Exception $e) {
+            throw new Exception('Failed to fetch key contact person information: '.$e->getMessage(), 0, $e);
+        }
+    }
+
+    public function updateApplicationKeyContactPersonInfo($data)
+    {
+        // find
+        $application = Applications::find($data->applications_id);
+
+        // update if found data
+        if ($application) {
+            $updatedArr = [
+                'modify_date' => date('Y-m-d H:i:s'),
+            ];
+
+            // Dynamically add fields from $data to $updatedArr
+            foreach ($data->validated() as $key => $value) {
+                if ($key !== 'applications_id') {
+                    $updatedArr[$key] = $value;
+                }
+            }
+
+            Applications::where('applications_id', $data->applications_id)->update($updatedArr);
+
+            return $application->applications_id;
+        }
+
+        return false;
+    }
+
+    public function getRenewalFeesInfo(int $applicationsId): array
+    {
+        try {
+            $application = Applications::find($applicationsId);
+
+            if (! $application) {
+                return [];
+            }
+
+            return [
+                'applications_id' => $application->applications_id,
+                'renewalFee_charge_period' => $application->renewalFee_charge_period,
+                'renewalFee_currency' => $application->renewalFee_currency,
+                'renewalFee' => $application->renewalFee,
+            ];
+
+        } catch (Exception $e) {
+            throw new Exception('Failed to fetch renewal fees information: '.$e->getMessage(), 0, $e);
+        }
+    }
+
+    public function updateRenewalFeesInfo($data)
+    {
+        // find
+        $application = Applications::find($data->applications_id);
+
+        // update if found data
+        if ($application) {
+            $updatedArr = [
+                'modify_date' => date('Y-m-d H:i:s'),
+            ];
+
+            // Dynamically add fields from $data to $updatedArr
+            foreach ($data->validated() as $key => $value) {
+                if ($key !== 'applications_id') { // applications_id is used for finding, not updating directly
+                    $updatedArr[$key] = $value;
+                }
+            }
+
+            Applications::where('applications_id', $data->applications_id)->update($updatedArr);
+
+            return $application->applications_id;
         }
 
         return false;
