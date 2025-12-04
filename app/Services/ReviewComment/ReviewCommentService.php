@@ -21,23 +21,34 @@ class ReviewCommentService
 
         if ($flag == 'N') {
             return ReviewComment::forApp($appId, $rcid, $cat)
+                ->withTaskRole()
                 ->activeParents()
-                ->with('replies')
-                ->orderBy('created_at', 'desc')
+                ->with(['replies' => function ($q) {
+                    $q->withTaskRole();
+                }])
+                ->orderBy('review_comment.created_at', 'desc')
                 ->get()
                 ->values();
         }
 
         $deletedParents = ReviewComment::forApp($appId, $rcid, $cat)
+            ->withTaskRole()
             ->deletedParents()
-            ->with(['allReplies.allReplies'])
+            ->with(['allReplies' => function ($q) {
+                $q->withTaskRole();
+            }, 'allReplies.allReplies' => function ($q) {
+                $q->withTaskRole();
+            }])
             ->orderBy('created_at', 'desc')
             ->get()
             ->map->loadDeletedReplies();
 
         $deletedRepliesStandalone = ReviewComment::forApp($appId, $rcid, $cat)
+            ->withTaskRole()
             ->deletedRepliesStandalone()
-            ->with('allReplies')
+            ->with(['allReplies' => function ($q) {
+                $q->withTaskRole();
+            }])
             ->orderBy('created_at', 'desc')
             ->get()
             ->map->loadDeletedReplies();
