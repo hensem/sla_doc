@@ -92,4 +92,11 @@ class ReviewComment extends Model
             ->where('is_deleted', 'Y')
             ->whereHas('parent', fn ($q) => $q->where('is_deleted', 'N'));
     }
+
+    public function scopeWithTaskRole($query)
+    {
+        return $query->leftJoin('user_on_duty', 'review_comment.created_by', '=', 'user_on_duty.user_id')
+            ->leftJoin('task_role', 'user_on_duty.task_role_id', '=', 'task_role.task_role_id')
+            ->select('review_comment.*', 'task_role.task_role_name');
+    }
 }
