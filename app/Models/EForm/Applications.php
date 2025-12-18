@@ -211,6 +211,21 @@ class Applications extends Model
         return $this->hasMany(DirectorInfo::class, 'applications_id', 'applications_id');
     }
 
+    public function country()
+    {
+        return $this->belongsTo(SysCountry::class, 'country_id', 'country_id');
+    }
+
+    public function operatingCountry()
+    {
+        return $this->belongsTo(SysCountry::class, 'operating_country_id', 'country_id');
+    }
+
+    public function companyType()
+    {
+        return $this->belongsTo(SysCompanyTypes::class, 'company_types_id', 'company_types_id');
+    }
+
     public function getApplicationSlaAttribute()
     {
         if ($this->modify_date && $this->submit_date) {

@@ -4,6 +4,7 @@ namespace App\Services\Applications;
 
 use App\Models\EForm\Applications;
 use App\Models\EForm\BankInfos;
+use App\Services\CouchDBService;
 use Exception;
 
 class BankService
@@ -21,6 +22,12 @@ class BankService
 
             $bankInfo = $application->bankInfos;
 
+            // Get bank title from CouchDB
+            $couchService = app(CouchDBService::class);
+            $bankData = $couchService->getBanks($bankInfo->banks_id);
+
+            $bankTitle = $bankData ? $bankData->title ?? null : null;
+
             return [
                 'applications_id' => $application->applications_id,
                 'bank_infos_id' => $bankInfo->bank_infos_id,
@@ -31,6 +38,8 @@ class BankService
                 'settlement_fee' => $application->settlement_fee,
                 'bank_infos_status' => $bankInfo->bank_infos_status,
                 'bank_infos_history' => $bankInfo->bank_infos_history,
+                'banks_title' => $bankTitle,
+                'banks_id' => $bankInfo->banks_id,
             ];
         } catch (Exception $e) {
             throw new Exception('Failed to fetch bank information: '.$e->getMessage(), 0, $e);

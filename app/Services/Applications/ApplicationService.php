@@ -323,9 +323,8 @@ class ApplicationService
     public function getApplicationBusinessInfo(int $applicationsId): array
     {
         try {
-            $application = Applications::leftJoin('sys_company_types', 'sys_company_types.company_types_id', '=', 'applications.company_types_id')
+            $application = Applications::with(['companyType', 'country', 'operatingCountry'])
                 ->where('applications.applications_id', $applicationsId)
-                ->select('applications.*', 'sys_company_types.company_types_title')
                 ->first();
 
             if (! $application) {
@@ -340,7 +339,7 @@ class ApplicationService
                 'company' => $application->company,
                 'compRegNo' => $application->compRegNo,
                 'compRegNo_old' => $application->compRegNo_old,
-                'company_types_title' => $application->company_types_title,
+                'company_types_title' => optional($application->companyType)->company_types_title,
                 'transaction_type' => $application->transaction_type,
                 'terminal_owner' => $application->terminal_owner,
                 'terminal_vendor' => $application->terminal_vendor,
@@ -354,11 +353,13 @@ class ApplicationService
                 'address' => $application->address,
                 'postcode' => $application->postcode,
                 'country_id' => $application->country_id,
+                'country_title' => optional($application->country)->country_title,
                 'state' => $application->state,
                 'city' => $application->city,
                 'operating_address' => $application->operating_address,
                 'operating_postcode' => $application->operating_postcode,
                 'operating_country_id' => $application->operating_country_id,
+                'operating_country_title' => optional($application->operatingCountry)->country_title,
                 'operating_state' => $application->operating_state,
                 'operating_city' => $application->operating_city,
                 'phone' => $application->phone,
