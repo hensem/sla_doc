@@ -23,6 +23,15 @@ class DirectorInfo extends Model
         'director_infos_share',
     ];
 
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::addGlobalScope('notDeleted', function ($query) {
+            $query->where('deleted', '0');
+        });
+    }
+
     public function application()
     {
         return $this->belongsTo(Applications::class, 'applications_id', 'applications_id');

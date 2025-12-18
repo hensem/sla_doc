@@ -10,6 +10,7 @@ use App\Http\Controllers\Applications\StoreController;
 use App\Http\Controllers\BaseControllers\AuthController;
 use App\Http\Controllers\FallbackController;
 use App\Http\Controllers\ReviewComment\ReviewCommentController;
+use App\Http\Controllers\ScreenResultController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\UsersRole\UsersTaskRoleController;
 use Illuminate\Http\Request;
@@ -88,12 +89,6 @@ Route::middleware(['request.addRequestID'])->group(function () {
             // 10.0 Store Channel Information
             Route::get('/get_app_store_channel_info/{applicationsID}', [StoreChannelController::class, 'getApplicationStoreChannelInfo']);
 
-            // 15.0 Review Comment
-            Route::post('/get_review_comment', [ReviewCommentController::class, 'getReviewComment']);
-            Route::post('/add_review_comment', [ReviewCommentController::class, 'addReviewComment']);
-            Route::put('/update_app_review_comment', [ReviewCommentController::class, 'updateReviewComment']);
-            Route::put('/delete_app_review_comment', [ReviewCommentController::class, 'deleteReviewComment']);
-
             // 12.0 TASK
             Route::get('/get_app_task_list', [TaskController::class, 'index']);
             Route::post('/add_app_task', [TaskController::class, 'addAppTask']);
@@ -107,6 +102,20 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::put('/update_user_on_duty', [TaskController::class, 'updateUserOnDuty']);
             Route::get('/get_ta_log/{taskRoleID}', [TaskController::class, 'getTaLog']);
 
+            // 15.0 Review Comment
+            Route::post('/get_review_comment', [ReviewCommentController::class, 'getReviewComment']);
+            Route::post('/add_review_comment', [ReviewCommentController::class, 'addReviewComment']);
+            Route::put('/update_app_review_comment', [ReviewCommentController::class, 'updateReviewComment']);
+            Route::put('/delete_app_review_comment', [ReviewCommentController::class, 'deleteReviewComment']);
+
+            // 16.0 Screen Result
+            Route::get('/get_app_screen_summary/{applicationsID}', [ScreenResultController::class, 'getApplicationScreenSummary']);
+            Route::get('/get_world_check_detail/{applicationsID}', [ScreenResultController::class, 'getWorldCheckDetail']);
+            Route::get('/get_rso_score_detail/{applicationsID}', [ScreenResultController::class, 'getRsoScoreDetail']);
+            Route::get('/get_vmss_score_detail/{applicationsID}', [ScreenResultController::class, 'getVmssScoreDetail']);
+            Route::get('/get_vmss_ref_id_options/{applicationsID}', [ScreenResultController::class, 'getVmssRefIdOptions']);
+            Route::get('/get_match_score_detail/{applicationsID}', [ScreenResultController::class, 'getMatchScoreDetail']);
+            Route::get('/get_bnm_watchlist_detail/{applicationsID}', [ScreenResultController::class, 'getBnmWatchlistDetail']);
         });
     });
 });
