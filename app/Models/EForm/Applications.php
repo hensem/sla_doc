@@ -3,6 +3,7 @@
 namespace App\Models\EForm;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Applications extends Model
@@ -234,5 +235,15 @@ class Applications extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Apply a global scope to always filter out soft-deleted-like rows.
+     */
+    protected static function booted()
+    {
+        static::addGlobalScope('not_deleted', function (Builder $builder) {
+            $builder->where('deleted', '0');
+        });
     }
 }
