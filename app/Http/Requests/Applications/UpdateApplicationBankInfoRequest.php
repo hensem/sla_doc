@@ -19,6 +19,7 @@ class UpdateApplicationBankInfoRequest extends FormRequest
         return [
             'applications_id' => 'required|integer',
             'bank_infos_id' => 'nullable|integer',
+            'banks_id' => 'nullable|integer',
             'bank_infos_acctype' => 'nullable|in:1,2,3,4',
             'bank_infos_accno' => 'nullable|string|max:64',
             'bank_infos_accname' => 'nullable|string|max:256',

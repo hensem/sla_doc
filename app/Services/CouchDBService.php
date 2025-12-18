@@ -624,4 +624,39 @@ class CouchDBService
 
         return $data;
     }
+
+    /**
+     * Retrieve a specific bank document from CouchDB.
+     *
+     * @param  mixed  $bankId  The bank document ID (must be string/int).
+     * @return object|null The bank document or null if not found/invalid.
+     */
+    public function getBanks($bankId)
+    {
+        // Parameter validation
+        if (! isset($bankId) || (empty($bankId) && $bankId !== 0)) {
+            return null;
+        }
+
+        $bankId = (string) $bankId; // Ensure string for CouchDB
+
+        try {
+            $couchDsn = config('database.connections.cdb_master.url');
+            if (! $couchDsn) {
+                return null;
+            }
+
+            $cdbClientBank = new CouchClient($couchDsn, 'bank');
+        } catch (Exception $e) {
+            return null; // Return null instead of throwing to maintain caller compatibility
+        }
+
+        try {
+            $bankDoc = $cdbClientBank->getDoc($bankId);
+
+            return $bankDoc;
+        } catch (Exception $e) {
+            return null; // Graceful handling of non-existent documents
+        }
+    }
 }
