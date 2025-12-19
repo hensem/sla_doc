@@ -8,6 +8,7 @@ use App\Models\EForm\TaskAutoAssignment;
 use App\Models\EForm\UserOnDuty;
 use App\Services\LogService;
 use App\Services\UsersTaskRoleService;
+use Carbon\Carbon;
 use Illuminate\Support\Arr;
 
 class TaskService
@@ -38,7 +39,7 @@ class TaskService
     public function createApplicationTask($data)
     {
         $appTaskAssignedBy = $data->app_task_assigned_by ?? $this->iamUserEmail;
-        $appTaskAssignedAt = $data->app_task_assigned_at ?? date('Y-m-d H:i:s');
+        $appTaskAssignedAt = $data->app_task_assigned_at ?? Carbon::now();
 
         // Suggest PIC if empty
         $appTaskPic = $data->app_task_pic;
@@ -61,23 +62,50 @@ class TaskService
 
     public function updateApplicationTaskStatus($data)
     {
-        // find
-        $qAppTaskUpdt = ApplicationTask::where('applications_id', $data->applications_id)->where('task_id', $data->task_id)->first();
+        // Fetch task once
+        $task = ApplicationTask::where('applications_id', $data->applications_id)
+            ->where('task_id', $data->task_id)
+            ->first();
 
-        // update if found data
-        if ($qAppTaskUpdt) {
-            $updatedArr = [
-                'app_task_status' => $data->app_task_status,
-            ];
-            if ($data->app_task_status == 'Completed') {
-                $updatedArr['app_task_completed_at'] = $data->app_task_completed_at ?? date('Y-m-d H:i:s');
-            }
-            ApplicationTask::where('applications_id', $data->applications_id)->where('task_id', $data->task_id)->update($updatedArr);
-
-            return $qAppTaskUpdt->applications_id;
+        if (! $task) {
+            return null;
         }
 
-        return false;
+        // Prepare update payload
+        $update = [
+            'app_task_status' => $data->app_task_status,
+        ];
+
+        if ($data->app_task_status === 'Completed') {
+            $update['app_task_completed_at'] = $data->app_task_completed_at ?? Carbon::now();
+        }
+
+        // Update via model instance (no duplicate query)
+        $task->update($update);
+
+        // Handle task dependency: create task 6 after task 4 & 5 completed
+        if (
+            $data->app_task_status === 'Completed'
+            && in_array($data->task_id, [4, 5], true)
+        ) {
+            $hasPendingParentTask = ApplicationTask::where('applications_id', $data->applications_id)
+                ->whereIn('task_id', [4, 5])
+                ->whereIn('app_task_status', ['In_Progress', 'Pending'])
+                ->exists();
+
+            if (! $hasPendingParentTask) {
+                $this->createApplicationTask((object) [
+                    'applications_id' => $data->applications_id,
+                    'task_id' => 6,
+                    'app_task_pic' => '',
+                    'app_task_assigned_by' => $this->iamUserEmail,
+                    'app_task_assigned_at' => Carbon::now(),
+                    'app_task_status' => 'Pending',
+                ]);
+            }
+        }
+
+        return $task->applications_id;
     }
 
     public function updateApplicationTaskPIC($dataArr)
@@ -194,7 +222,7 @@ class TaskService
             $updatedArr = [
                 'auto_assign' => $data->auto_assign,
                 'updated_by' => $this->iamUserEmail,
-                'updated_at' => date('Y-m-d H:i:s'),
+                'updated_at' => Carbon::now(),
             ];
             TaskAutoAssignment::where('taa_id', $data->taa_id)->update($updatedArr);
 
@@ -214,7 +242,7 @@ class TaskService
             $updatedArr = [
                 'on_duty' => $data->on_duty,
                 'updated_by' => $this->iamUserID,
-                'updated_at' => date('Y-m-d H:i:s'),
+                'updated_at' => Carbon::now(),
             ];
             UserOnDuty::where('od_id', $data->od_id)->update($updatedArr);
 
