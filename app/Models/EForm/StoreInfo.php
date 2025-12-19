@@ -23,4 +23,14 @@ class StoreInfo extends Model
     {
         return $this->hasMany(DeviceInfo::class, 'store_infos_id', 'store_infos_id');
     }
+
+    /**
+     * Get active store infos for an application with merchant IDs
+     */
+    public static function getActiveStoreInfosForApplication(int $applicationsID)
+    {
+        return static::where('applications_id', $applicationsID)
+            ->whereNotNull('merchantID')
+            ->get();
+    }
 }

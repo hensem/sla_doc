@@ -12,7 +12,6 @@ class StoreService
     {
         try {
             $application = Applications::with('storeInfos')
-                ->where('deleted', '0')
                 ->find($applicationsId);
 
             if (! $application || $application->storeInfos->isEmpty()) {

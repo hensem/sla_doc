@@ -212,6 +212,13 @@ class Applications extends Model
         return $this->hasMany(DirectorInfo::class, 'applications_id', 'applications_id');
     }
 
+    protected static function booted()
+    {
+        static::addGlobalScope('active', function (Builder $builder) {
+            $builder->where($builder->getModel()->getTable().'.deleted', '0');
+        });
+    }
+
     public function country()
     {
         return $this->belongsTo(SysCountry::class, 'country_id', 'country_id');
@@ -235,15 +242,5 @@ class Applications extends Model
         }
 
         return null;
-    }
-
-    /**
-     * Apply a global scope to always filter out soft-deleted-like rows.
-     */
-    protected static function booted()
-    {
-        static::addGlobalScope('not_deleted', function (Builder $builder) {
-            $builder->where('deleted', '0');
-        });
     }
 }

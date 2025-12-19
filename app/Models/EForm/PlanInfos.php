@@ -30,4 +30,19 @@ class PlanInfos extends Model
     {
         return $this->hasMany(PlanChannelInfos::class, 'plan_infos_id', 'plan_infos_id');
     }
+
+    /**
+     * Get plan informations for an application with required relationships
+     */
+    public static function getApplicationPlanInformations(int $applicationsID)
+    {
+        return static::with([
+            'plan.planChannels',
+            'planChannelInfos' => fn ($q) => $q->where('deleted', '0'),
+        ])
+            ->where('applications_id', $applicationsID)
+            ->where('deleted', '0')
+            ->orderBy('plan_infos_id', 'asc')
+            ->get();
+    }
 }

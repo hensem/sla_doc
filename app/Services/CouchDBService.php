@@ -273,6 +273,31 @@ class CouchDBService
         });
     }
 
+    public function getChannelSettings(): array
+    {
+        // Cache key and duration
+        $cacheKey = 'channel_settings_list';
+        $cacheDuration = now()->addDay();
+
+        // Check cache first
+        return Cache::remember($cacheKey, $cacheDuration, function () {
+            $client = new CouchClient(config('database.connections.cdb_master.url'), 'channel_settings');
+            // Query the 'list' view from the 'all' design document
+            $viewResult = $client->getView('all', 'list');
+
+            $channels = [];
+            if (isset($viewResult->rows) && is_array($viewResult->rows)) {
+                foreach ($viewResult->rows as $row) {
+                    if (isset($row->id) && isset($row->value)) {
+                        $channels[$row->id] = $row->value;
+                    }
+                }
+            }
+
+            return $channels;
+        });
+    }
+
     public function getMolopaProfileViaAppcode($keys)
     {
         $couchClient = new CouchClient(config('database.connections.cdb_opa.url'), 'molopa_profile');
