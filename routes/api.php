@@ -7,6 +7,7 @@ use App\Http\Controllers\Applications\DeviceController;
 use App\Http\Controllers\Applications\DirectorController;
 use App\Http\Controllers\Applications\StoreChannelController;
 use App\Http\Controllers\Applications\StoreController;
+use App\Http\Controllers\Applications\VerificationController;
 use App\Http\Controllers\BaseControllers\AuthController;
 use App\Http\Controllers\FallbackController;
 use App\Http\Controllers\ReviewComment\ReviewCommentController;
@@ -116,6 +117,10 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::get('/get_vmss_ref_id_options/{applicationsID}', [ScreenResultController::class, 'getVmssRefIdOptions']);
             Route::get('/get_match_score_detail/{applicationsID}', [ScreenResultController::class, 'getMatchScoreDetail']);
             Route::get('/get_bnm_watchlist_detail/{applicationsID}', [ScreenResultController::class, 'getBnmWatchlistDetail']);
+
+            // 17.0 Verification
+            Route::get('/get_channel_mdr_settings/{applicationsID}', [VerificationController::class, 'getChannelMdrSettings']);
+            Route::post('/get_possible_merchant_ids', [VerificationController::class, 'getPossibleMerchantIds']);
         });
     });
 });
