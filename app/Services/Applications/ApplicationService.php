@@ -265,10 +265,11 @@ class ApplicationService
             }
 
             $agreementStatus = null;
+            $comd = null;
             if ($appDetails->econtract == 'N') {
                 $agreementStatus = 'Physical';
             } elseif ($appDetails->econtract == 'Y') {
-                $comd = $appDetails->channelofferMerchantDetails;
+                $comd = $appDetails->channelOfferMerchantDetails;
 
                 if ($comd && $comd->acknowledge_type == '1') {
                     $agreementStatus = $comd->acknowledge_date ? 'Clickwrap - Acknowledge' : 'Clickwrap - Pending';
@@ -282,7 +283,8 @@ class ApplicationService
                 'econtract' => $appDetails->econtract,
                 'agreement_status' => $agreementStatus,
                 'company' => $appDetails->company,
-                'by' => $appDetails->byUser->user_id,
+                'by' => optional($appDetails->byUser)->user_id,
+                'acknowledge_date' => optional($comd)->acknowledge_date,
                 'task' => [
                     'task_id' => optional($appDetails->task)->task_id,
                     'app_task_pic' => optional($appDetails->applicationTask)->app_task_pic,
