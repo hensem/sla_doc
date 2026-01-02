@@ -2,9 +2,9 @@
 
 namespace App\Services\Applications;
 
+use App\Facades\CouchDb;
 use App\Models\EForm\Applications;
 use App\Models\EForm\BankInfos;
-use App\Services\CouchDBService;
 use Exception;
 
 class BankService
@@ -23,10 +23,8 @@ class BankService
             $bankInfo = $application->bankInfos;
 
             // Get bank title from CouchDB
-            $couchService = app(CouchDBService::class);
-            $bankData = $couchService->getBanks($bankInfo->banks_id);
-
-            $bankTitle = $bankData ? $bankData->title ?? null : null;
+            $bankData = collect(CouchDb::connection('cdb_master')->getDoc($bankInfo->banks_id, 'bank'));
+            $bankTitle = $bankData->get('title', null) ?: null;
 
             return [
                 'applications_id' => $application->applications_id,

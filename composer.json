@@ -6,7 +6,6 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "doctrine/couchdb": "^1.0@beta",
         "doctrine/dbal": "^3.7",
         "endroid/qr-code": "^5.0",
         "guzzlehttp/guzzle": "^7.8",
