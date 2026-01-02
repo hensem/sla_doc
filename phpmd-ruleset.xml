@@ -43,6 +43,8 @@
             <property name="exceptions" value="id,q,w,i,j,v,e,f,fp" />
         </properties>
     </rule>
+    <!-- Exclude Laravel test files -->
+    <exclude-pattern>*/tests/*</exclude-pattern>
     <rule ref="rulesets/unusedcode.xml"/>
 </ruleset>
 <!-- source: https://gist.github.com/slayerfat/2b3cc4faf94d2863b505 -->

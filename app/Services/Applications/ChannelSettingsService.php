@@ -2,8 +2,9 @@
 
 namespace App\Services\Applications;
 
-use App\Services\CouchDBService;
+use App\Facades\CouchDb;
 use App\Services\LogService;
+use Illuminate\Support\Facades\Cache;
 
 class ChannelSettingsService
 {
@@ -12,13 +13,31 @@ class ChannelSettingsService
      */
     public function getSettings(): array
     {
-        $channels = (new CouchDBService)->getChannelSettings();
-        if (! is_array($channels)) {
-            LogService::warning('Channel settings from CouchDB is not an array', ['channels_type' => gettype($channels)]);
-            $channels = [];
-        }
+        return Cache::remember('channel_settings_list', now()->addDay(), function () {
 
-        return $channels;
+            try {
+                $rows = CouchDb::connection('cdb_master')->view('all', 'list', 'channel_settings');
+                $channels = [];
+                foreach ($rows as $row) {
+                    if (array_key_exists('id', $row)) {
+                        $channels[$row['id']] = $row['value'] ?? null;
+                    }
+                }
+
+                return $channels;
+            } catch (\Throwable $e) {
+
+                LogService::error('Failed to load channel settings from CouchDB view', [
+                    'exception' => class_basename($e),
+                    'message' => $e->getMessage(),
+                    'db' => 'channel_settings',
+                    'design' => 'all',
+                    'view' => 'list',
+                ]);
+
+                return [];
+            }
+        });
     }
 
     /**
