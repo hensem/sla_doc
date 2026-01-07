@@ -30,7 +30,7 @@ class AddTaskRequest extends FormRequest
             // 'app_task_pic'           => 'required|string',
             // 'app_task_assigned_by'   => 'required|string',
             'app_task_assigned_at' => 'nullable|date_format:Y-m-d H:i:s',
-            'app_task_status' => 'required|in:Pending,In_Progress,Completed',
+            'app_task_status' => 'required|in:Pending,In_Progress,Completed,Cancelled',
         ];
     }
 

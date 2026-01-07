@@ -8,6 +8,31 @@ use Illuminate\Database\Eloquent\Model;
 
 class Applications extends Model
 {
+    // Application status constants
+    public const STATUS_DRAFT = 'Draft';
+
+    public const STATUS_SUBMITTED = 'Submitted';
+
+    public const STATUS_PRE_CHECK = 'Pre-check';
+
+    public const STATUS_REVIEWED = 'Reviewed';
+
+    public const STATUS_APPROVED = 'Approved';
+
+    public const STATUS_REJECTED = 'Rejected';
+
+    public const STATUS_BLOCKED = 'Blocked';
+
+    public const STATUS_PROCESSING = 'Processing';
+
+    public const STATUS_COMPLETE = 'Complete';
+
+    public const STATUS_REQUEST_REFILL = 'Request_Refill';
+
+    public const STATUS_PENDING_APPROVAL = 'Pending_Approval';
+
+    public const STATUS_PENDING_VERIFICATION = 'Pending_Verification';
+
     protected $connection = 'rds_eform';
 
     protected $table = 'applications';

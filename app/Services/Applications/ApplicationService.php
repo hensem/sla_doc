@@ -381,7 +381,7 @@ class ApplicationService
                 'application_status' => $application->application_status,
                 'application_status_by' => $application->application_status_by,
                 'sales_pic' => $application->sales_pic,
-                'econtract' => $application->econtract,
+                'agreement_type' => $application->econtract == 'Y' ? 'Clickwrap' : 'Physical',
             ];
 
             return $businessInfo;

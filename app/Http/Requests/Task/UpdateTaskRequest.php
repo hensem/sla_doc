@@ -28,7 +28,7 @@ class UpdateTaskRequest extends FormRequest
             'applications_id' => 'required|integer',
             'task_id' => 'required|integer',
             'app_task_completed_at' => 'nullable|date_format:Y-m-d H:i:s',
-            'app_task_status' => 'required|in:Pending,In_Progress,Completed',
+            'app_task_status' => 'required|in:Pending,In_Progress,Completed,Cancelled',
         ];
     }
 
