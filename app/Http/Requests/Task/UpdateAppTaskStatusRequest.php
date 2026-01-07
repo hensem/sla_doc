@@ -32,7 +32,7 @@ class UpdateAppTaskStatusRequest extends FormRequest
             'data.*.app_task_pic' => 'required|string',
             'data.*.app_task_assigned_by' => 'required|string',
             'data.*.app_task_assigned_at' => 'required|date_format:Y-m-d H:i:s',
-            'data.*.app_task_status' => 'required|string|in:Pending,In_Progress,Completed',
+            'data.*.app_task_status' => 'required|string|in:Pending,In_Progress,Completed,Cancelled',
         ];
     }
 

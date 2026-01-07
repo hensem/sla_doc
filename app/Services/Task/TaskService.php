@@ -2,10 +2,13 @@
 
 namespace App\Services\Task;
 
+use App\Models\EForm\Applications;
 use App\Models\EForm\ApplicationTask;
+use App\Models\EForm\Task;
 use App\Models\EForm\TaskAssignmentLog;
 use App\Models\EForm\TaskAutoAssignment;
 use App\Models\EForm\UserOnDuty;
+use App\Services\Applications\ApplicationService;
 use App\Services\LogService;
 use App\Services\UsersTaskRoleService;
 use Carbon\Carbon;
@@ -38,6 +41,17 @@ class TaskService
 
     public function createApplicationTask($data)
     {
+        // Check for existing pending task with same applications_id and task_id
+        $existingPendingTask = ApplicationTask::where('applications_id', $data->applications_id)
+            ->where('task_id', $data->task_id)
+            ->where('app_task_status', Task::STATUS_PENDING)
+            ->exists();
+
+        if ($existingPendingTask) {
+            // Prevent duplicate creation of pending tasks
+            return null;
+        }
+
         $appTaskAssignedBy = $data->app_task_assigned_by ?? $this->iamUserEmail;
         $appTaskAssignedAt = $data->app_task_assigned_at ?? Carbon::now();
 
@@ -62,50 +76,209 @@ class TaskService
 
     public function updateApplicationTaskStatus($data)
     {
-        // Fetch task once
         $task = ApplicationTask::where('applications_id', $data->applications_id)
             ->where('task_id', $data->task_id)
-            ->first();
+            ->where('app_task_status', Task::STATUS_PENDING);
 
-        if (! $task) {
+        $existingTask = $task->first();
+        if (! $existingTask) {
             return null;
         }
 
-        // Prepare update payload
-        $update = [
-            'app_task_status' => $data->app_task_status,
-        ];
-
-        if ($data->app_task_status === 'Completed') {
+        $update = ['app_task_status' => $data->app_task_status];
+        if ($data->app_task_status === Task::STATUS_COMPLETED) {
             $update['app_task_completed_at'] = $data->app_task_completed_at ?? Carbon::now();
         }
 
-        // Update via model instance (no duplicate query)
         $task->update($update);
 
-        // Handle task dependency: create task 6 after task 4 & 5 completed
-        if (
-            $data->app_task_status === 'Completed'
-            && in_array($data->task_id, [4, 5], true)
-        ) {
-            $hasPendingParentTask = ApplicationTask::where('applications_id', $data->applications_id)
-                ->whereIn('task_id', [4, 5])
-                ->whereIn('app_task_status', ['In_Progress', 'Pending'])
-                ->exists();
+        $applicationEcontract = $this->getEcontractValue($data->applications_id);
 
-            if (! $hasPendingParentTask) {
+        if ($data->app_task_status === Task::STATUS_COMPLETED) {
+            $this->handleTaskCompletion($data, $applicationEcontract);
+        } elseif ($data->app_task_status === Task::STATUS_CANCELLED) {
+            $this->handleTaskCancellation($data, $applicationEcontract);
+        }
+
+        return $existingTask->applications_id;
+    }
+
+    private function handleTaskCompletion($data, $applicationEcontract)
+    {
+        $taskHandlers = [
+            Task::TASK_REVIEW_APPLICATION_RISK => 'handleReviewApplicationCompletion',
+            Task::TASK_REVIEW_APPLICATION_COMPLIANCE => 'handleReviewApplicationCompletion',
+            Task::TASK_SET_FINAL_APPROVAL_STATUS => 'handleSetFinalApprovalStatusCompletion',
+            Task::TASK_SET_MDR_SETTING => 'handleMdrAndAccountSettingsCompletion',
+            Task::TASK_UPDATE_ACCOUNT_SETTING => 'handleMdrAndAccountSettingsCompletion',
+            Task::TASK_RECHECK_MDR_SETTING => 'handleRecheckMdrSettingCompletion',
+            Task::TASK_VERIFY_MDR_SETTING => 'handleVerifyMdrSettingCompletion',
+        ];
+
+        if (isset($taskHandlers[$data->task_id])) {
+            $methodName = $taskHandlers[$data->task_id];
+            $this->$methodName($data, $applicationEcontract);
+        }
+    }
+
+    /**
+     * @SuppressWarnings("PMD.UnusedFormalParameter")
+     */
+    private function handleTaskCancellation($data, $applicationEcontract)
+    {
+        if ($data->task_id == Task::TASK_VERIFY_MDR_SETTING) {
+            $this->createApplicationTask((object) [
+                'applications_id' => $data->applications_id,
+                'task_id' => Task::TASK_RECHECK_MDR_SETTING,
+                'app_task_pic' => '',
+                'app_task_assigned_by' => $this->iamUserEmail,
+                'app_task_assigned_at' => Carbon::now(),
+                'app_task_status' => Task::STATUS_PENDING,
+            ]);
+        }
+    }
+
+    /**
+     * @SuppressWarnings("PMD.UnusedPrivateMethod")
+     */
+    private function handleReviewApplicationCompletion($data)
+    {
+        $hasPendingParentTask = ApplicationTask::where('applications_id', $data->applications_id)
+            ->whereIn('task_id', [Task::TASK_REVIEW_APPLICATION_RISK, Task::TASK_REVIEW_APPLICATION_COMPLIANCE])
+            ->whereIn('app_task_status', [Task::STATUS_IN_PROGRESS, Task::STATUS_PENDING])
+            ->exists();
+
+        if (! $hasPendingParentTask) {
+            $this->createApplicationTask((object) [
+                'applications_id' => $data->applications_id,
+                'task_id' => Task::TASK_REQUEST_MANAGEMENT_APPROVAL,
+                'app_task_pic' => '',
+                'app_task_assigned_by' => $this->iamUserEmail,
+                'app_task_assigned_at' => Carbon::now(),
+                'app_task_status' => Task::STATUS_PENDING,
+            ]);
+        }
+    }
+
+    /**
+     * @SuppressWarnings("PMD.UnusedPrivateMethod")
+     */
+    private function handleSetFinalApprovalStatusCompletion($data, $applicationEcontract)
+    {
+        if ($applicationEcontract !== null) {
+            if ($applicationEcontract !== 'Y') {
                 $this->createApplicationTask((object) [
                     'applications_id' => $data->applications_id,
-                    'task_id' => 6,
+                    'task_id' => Task::TASK_SET_MDR_SETTING,
                     'app_task_pic' => '',
                     'app_task_assigned_by' => $this->iamUserEmail,
                     'app_task_assigned_at' => Carbon::now(),
-                    'app_task_status' => 'Pending',
+                    'app_task_status' => Task::STATUS_PENDING,
                 ]);
             }
+
+            $this->createApplicationTask((object) [
+                'applications_id' => $data->applications_id,
+                'task_id' => Task::TASK_UPDATE_ACCOUNT_SETTING,
+                'app_task_pic' => '',
+                'app_task_assigned_by' => $this->iamUserEmail,
+                'app_task_assigned_at' => Carbon::now(),
+                'app_task_status' => Task::STATUS_PENDING,
+            ]);
+
+            app(ApplicationService::class)->updateApplicationStatus((object) [
+                'applications_id' => $data->applications_id,
+                'status' => Applications::STATUS_PENDING_VERIFICATION,
+            ]);
+        }
+    }
+
+    /**
+     * @SuppressWarnings("PMD.UnusedPrivateMethod")
+     */
+    private function handleMdrAndAccountSettingsCompletion($data, $applicationEcontract)
+    {
+        if ($applicationEcontract === 'Y') {
+            // For econtract Y, only check task 21 completed
+            if ($data->task_id == Task::TASK_UPDATE_ACCOUNT_SETTING && $data->app_task_status === Task::STATUS_COMPLETED) {
+                $this->createApplicationTask((object) [
+                    'applications_id' => $data->applications_id,
+                    'task_id' => Task::TASK_MERCHANT_CREATION,
+                    'app_task_pic' => '',
+                    'app_task_assigned_by' => $this->iamUserEmail,
+                    'app_task_assigned_at' => Carbon::now(),
+                    'app_task_status' => Task::STATUS_PENDING,
+                ]);
+
+                app(ApplicationService::class)->updateApplicationStatus((object) [
+                    'applications_id' => $data->applications_id,
+                    'status' => Applications::STATUS_PROCESSING,
+                ]);
+            }
+
+            return;
         }
 
-        return $task->applications_id;
+        // For econtract != 'Y', check both 20 and 21 completed
+        $hasPendingParentTask = ApplicationTask::where('applications_id', $data->applications_id)
+            ->whereIn('task_id', [Task::TASK_SET_MDR_SETTING, Task::TASK_UPDATE_ACCOUNT_SETTING])
+            ->whereIn('app_task_status', [Task::STATUS_IN_PROGRESS, Task::STATUS_PENDING])
+            ->exists();
+
+        if (! $hasPendingParentTask) {
+            $this->createApplicationTask((object) [
+                'applications_id' => $data->applications_id,
+                'task_id' => Task::TASK_VERIFY_MDR_SETTING,
+                'app_task_pic' => '',
+                'app_task_assigned_by' => $this->iamUserEmail,
+                'app_task_assigned_at' => Carbon::now(),
+                'app_task_status' => Task::STATUS_PENDING,
+            ]);
+        }
+    }
+
+    private function getEcontractValue($applicationsId)
+    {
+        $application = Applications::where('applications_id', $applicationsId)
+            ->select('econtract')
+            ->first();
+
+        return $application ? $application->econtract : null;
+    }
+
+    /**
+     * @SuppressWarnings("PMD.UnusedPrivateMethod")
+     */
+    private function handleRecheckMdrSettingCompletion($data)
+    {
+        $this->createApplicationTask((object) [
+            'applications_id' => $data->applications_id,
+            'task_id' => Task::TASK_VERIFY_MDR_SETTING,
+            'app_task_pic' => '',
+            'app_task_assigned_by' => $this->iamUserEmail,
+            'app_task_assigned_at' => Carbon::now(),
+            'app_task_status' => Task::STATUS_PENDING,
+        ]);
+    }
+
+    /**
+     * @SuppressWarnings("PMD.UnusedPrivateMethod")
+     */
+    private function handleVerifyMdrSettingCompletion($data)
+    {
+        $this->createApplicationTask((object) [
+            'applications_id' => $data->applications_id,
+            'task_id' => Task::TASK_MERCHANT_CREATION,
+            'app_task_pic' => '',
+            'app_task_assigned_by' => $this->iamUserEmail,
+            'app_task_assigned_at' => Carbon::now(),
+            'app_task_status' => Task::STATUS_PENDING,
+        ]);
+
+        app(ApplicationService::class)->updateApplicationStatus((object) [
+            'applications_id' => $data->applications_id,
+            'status' => Applications::STATUS_PROCESSING,
+        ]);
     }
 
     public function updateApplicationTaskPIC($dataArr)
@@ -138,7 +311,7 @@ class TaskService
         return $resultArr;
     }
 
-    public function queryTaskAssignmentDetail($taskRoleId = '')
+    private function queryTaskAssignmentDetail($taskRoleId = '')
     {
         try {
             $q = TaskAutoAssignment::when($taskRoleId, function ($query, $taskRoleIdVal) {
@@ -154,7 +327,7 @@ class TaskService
         return false;
     }
 
-    public function queryUserOnDuty($taskRoleId = '')
+    private function queryUserOnDuty($taskRoleId = '')
     {
         try {
             $q = UserOnDuty::withCount([
