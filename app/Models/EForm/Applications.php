@@ -33,6 +33,13 @@ class Applications extends Model
 
     public const STATUS_PENDING_VERIFICATION = 'Pending_Verification';
 
+    // Application type constants
+    public const TYPE_NEW_APPLICATION = 0;
+
+    public const TYPE_CHANNEL_ADDON = 1;
+
+    public const TYPE_STORE_ADDON = 2;
+
     protected $connection = 'rds_eform';
 
     protected $table = 'applications';

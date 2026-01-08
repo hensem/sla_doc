@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Applications;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Applications\GetPossibleMerchantIdsRequest;
+use App\Http\Requests\Applications\UpdateChannelMdrSettingsRequest;
 use App\Services\Applications\VerificationService;
 use App\Services\LogService;
 use Exception;
@@ -36,6 +37,22 @@ class VerificationController extends Controller
             return response()->json([
                 'code' => 500,
                 'message' => 'An error occurred while fetching the channel MDR settings.',
+            ], 500);
+        }
+    }
+
+    public function updateChannelMdrSettings($applicationsID, UpdateChannelMdrSettingsRequest $validated)
+    {
+        try {
+            $result = $this->verificationService->updateChannelMdrSettings($applicationsID, $validated->all());
+
+            return response()->json(['data' => $result]);
+        } catch (Exception $e) {
+            LogService::error('updateChannelMdrSettings Error', $e->getMessage());
+
+            return response()->json([
+                'code' => 500,
+                'message' => 'Failed to update channel MDR settings: '.$e->getMessage(),
             ], 500);
         }
     }

@@ -120,6 +120,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
 
             // 17.0 Verification
             Route::get('/get_channel_mdr_settings/{applicationsID}', [VerificationController::class, 'getChannelMdrSettings']);
+            Route::post('/update_channel_mdr_settings/{application_id}', [VerificationController::class, 'updateChannelMdrSettings']);
             Route::post('/get_possible_merchant_ids', [VerificationController::class, 'getPossibleMerchantIds']);
         });
     });
