@@ -3,8 +3,10 @@
 namespace App\Services\Applications;
 
 use App\Models\EForm\Applications;
+use App\Models\EForm\EfMraSetting;
 use App\Models\EForm\TaskRole;
 use App\Models\Master\PortalSysUser;
+use App\Models\Master\Profile;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
@@ -16,6 +18,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
  * @SuppressWarnings(PHPMD.NPathComplexity)
  * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
  * @SuppressWarnings(PHPMD.ElseExpression)
+ * @SuppressWarnings(PHPMD.CyclomaticComplexity)
  */
 class ApplicationService
 {
@@ -276,6 +279,17 @@ class ApplicationService
                 }
             }
 
+            // Determine parent merchant ID with fallback logic (matching legacy code)
+            $parentMerchantId = $appDetails->parent;
+            if (empty($parentMerchantId) && $appDetails->sales_pic !== 'easystore') {
+                // Check if sales_pic exists as a merchant in the profile table
+                $profileRecord = Profile::where('merchantID', trim($appDetails->sales_pic))->first();
+                if ($profileRecord) {
+                    $parentMerchantId = trim($appDetails->sales_pic);
+                }
+            }
+            $appDetails->parent = $parentMerchantId;
+
             $app = [
                 'applications_id' => $appDetails->applications_id,
                 'application_status' => $appDetails->application_status,
@@ -285,6 +299,11 @@ class ApplicationService
                 'company' => $appDetails->company,
                 'by' => optional($appDetails->byUser)->user_id,
                 'acknowledge_date' => optional($comd)->acknowledge_date,
+                'terminal_owner' => $appDetails->terminal_owner,
+                'parent_merchant_id' => $parentMerchantId,
+                'incorporation_date' => $appDetails->incorporation_date,
+                'creation_flow' => $appDetails->creation_flow,
+                'preferred_merchant_id' => $this->generateMerchantId($appDetails),
                 'task' => [
                     'task_id' => optional($appDetails->task)->task_id,
                     'app_task_pic' => optional($appDetails->applicationTask)->app_task_pic,
@@ -521,5 +540,67 @@ class ApplicationService
         }
 
         return false;
+    }
+
+    private function generateMerchantId(Applications $application): string
+    {
+        $company = $application->company ?? '';
+        $domain = $application->domain ?? '';
+        $salesPic = $application->sales_pic ?? '';
+        $parent = $application->parent ?? '';
+
+        $generatedMerchantId = '';
+
+        // Logic based on legacy code
+        if (! empty($application->merchantID)) { // preferred_merchant_id equivalent
+            $generatedMerchantId = $application->merchantID;
+        } elseif ($salesPic == 'MRAtabsquare' && ! empty($parent)) {
+            $generatedMerchantId = substr($parent.preg_replace('/[\W]/', '', strtolower($company)), 0, 15);
+        } elseif ($salesPic == 'BIGpharmacy' && ! empty($parent)) {
+            $generatedMerchantId = substr($this->findFirstCapitalSubstring($parent).preg_replace('/[\W]/', '', strtolower($company)), 0, 15);
+        } else {
+            // Get merchant ID prefix MRA settings
+            $merchantIdPrefix = '';
+            $region = $application->region ?? 'MY';
+            $mraSetting = EfMraSetting::with('templateSetting')
+                ->whereHas('templateSetting', function ($query) {
+                    $query->where('name', 'prefix');
+                })
+                ->where('merchantID', trim($salesPic))
+                ->where('region', trim($region))
+                ->first();
+
+            if ($mraSetting && ! empty($mraSetting->selected_values)) {
+                $valueTmp = json_decode($mraSetting->selected_values, true);
+                $value = is_array($valueTmp) ? $valueTmp[0] : '';
+
+                if (! empty($value)) {
+                    $merchantIdPrefix = $value;
+                }
+            }
+
+            if (stripos($application->sign_up_as ?? '', 'SME') !== false) {
+                if (strripos(substr($domain, 0, stripos($domain, '.')), '/') !== false) {
+                    $domain = substr($domain, strripos(substr($domain, 0, stripos($domain, '.')), '/') + 1);
+                }
+                $domain = str_replace('www.', '', $domain);
+                $domainResult = substr($domain, 0, strripos($domain, '.'));
+                $domainResult = explode('.', $domainResult)[0] ?? $domainResult;
+
+                $generatedMerchantId = substr($merchantIdPrefix.preg_replace('/[\W]/', '', strtolower($domainResult)), 0, 15);
+            } else {
+                $generatedMerchantId = substr($merchantIdPrefix.preg_replace('/[\W]/', '', strtolower($company)), 0, 15);
+            }
+        }
+
+        return $generatedMerchantId;
+    }
+
+    private function findFirstCapitalSubstring(string $input): string
+    {
+        // Find the first sequence of capital letters
+        preg_match('/[A-Z]+/', $input, $matches);
+
+        return $matches[0] ?? '';
     }
 }
