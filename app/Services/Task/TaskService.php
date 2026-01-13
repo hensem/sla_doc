@@ -78,7 +78,7 @@ class TaskService
     {
         $task = ApplicationTask::where('applications_id', $data->applications_id)
             ->where('task_id', $data->task_id)
-            ->where('app_task_status', Task::STATUS_PENDING);
+            ->whereIn('app_task_status', [Task::STATUS_PENDING, Task::STATUS_IN_PROGRESS]);
 
         $existingTask = $task->first();
         if (! $existingTask) {
