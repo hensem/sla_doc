@@ -60,6 +60,26 @@ return [
             'report' => false,
         ],
 
+        'oss' => [
+            /*
+            |--------------------------------------------------------------------------
+            | Custom OSS Disk
+            |--------------------------------------------------------------------------
+            |
+            | This disk is for Alibaba Cloud OSS. It is not a complete Flysystem
+            | driver, but rather a configuration block for the custom OssService.
+            |
+            */
+            'driver' => 'oss', // Note: This driver is not built-in and is for reference only.
+            'key' => env('OSS_ACCESS_KEY_ID'),
+            'secret' => env('OSS_ACCESS_KEY_SECRET'),
+            'endpoint' => env('OSS_ENDPOINT'),
+            'bucket' => env('OSS_BUCKET'),
+            'url' => env('OSS_URL'),
+            'throw' => false,
+            'report' => false,
+        ],
+
     ],
 
     /*

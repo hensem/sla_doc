@@ -27,7 +27,8 @@
         "spatie/laravel-sql-commenter": "^2.1",
         "staudenmeir/eloquent-has-many-deep": "*",
         "tymon/jwt-auth": "^2.0",
-        "xeroapi/xero-php-oauth2": "^2.23"
+        "xeroapi/xero-php-oauth2": "^2.23",
+        "aliyuncs/oss-sdk-php": "^2.3"
     },
     "require-dev": {
         "darkaonline/l5-swagger": "^8.5",
