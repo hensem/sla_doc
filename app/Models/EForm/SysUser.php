@@ -15,6 +15,10 @@ class SysUser extends Model implements JWTSubject
 
     public $timestamps = false;
 
+    protected $fillable = [
+        'special',
+    ];
+
     public function getJWTIdentifier()
     {
         return $this->getKey();

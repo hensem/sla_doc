@@ -5,6 +5,7 @@ use App\Http\Controllers\Applications\BankController;
 use App\Http\Controllers\Applications\ChannelController;
 use App\Http\Controllers\Applications\DeviceController;
 use App\Http\Controllers\Applications\DirectorController;
+use App\Http\Controllers\Applications\DocumentInfoController;
 use App\Http\Controllers\Applications\StoreChannelController;
 use App\Http\Controllers\Applications\StoreController;
 use App\Http\Controllers\Applications\VerificationController;
@@ -122,6 +123,11 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::get('/get_channel_mdr_settings/{applicationsID}', [VerificationController::class, 'getChannelMdrSettings']);
             Route::post('/update_channel_mdr_settings/{application_id}', [VerificationController::class, 'updateChannelMdrSettings']);
             Route::post('/get_possible_merchant_ids', [VerificationController::class, 'getPossibleMerchantIds']);
+
+            // 18.0 Document Info
+            Route::get('/get_app_documents/{applicationsID}', [DocumentInfoController::class, 'getAppDocuments']);
+            Route::post('/upload_app_document', [DocumentInfoController::class, 'uploadAppDocument']);
+            Route::patch('/delete_app_document/{applicationsID}', [DocumentInfoController::class, 'deleteAppDocument']);
         });
     });
 });
