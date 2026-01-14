@@ -21,6 +21,7 @@ class DocumentInfo extends Model
         'modify_date',
         'document_file_name',
         'document_file_type',
+        'document_file_size',
         'store_infos_id',
         'RAMCI_request_date',
         'RAMCI_request_by',

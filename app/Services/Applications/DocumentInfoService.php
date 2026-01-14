@@ -5,6 +5,7 @@ namespace App\Services\Applications;
 use App\Models\EForm\Applications;
 use App\Models\EForm\DocumentInfo;
 use App\Models\EForm\SysDocuments;
+use App\Services\LogService;
 use App\Services\OssService;
 use Exception;
 use Illuminate\Support\Arr;
@@ -26,6 +27,14 @@ class DocumentInfoService
     {
         $this->ossService = $ossService;
         $this->applicationService = $applicationService;
+    }
+
+    private function validateOssBucket(): void
+    {
+        $bucket = config('filesystems.disks.oss.bucket');
+        if (! $bucket) {
+            throw new Exception('OSS bucket configuration missing');
+        }
     }
 
     public function getAppDocuments(int $applicationsId): array
@@ -55,6 +64,8 @@ class DocumentInfoService
      */
     public function uploadAppDocument(int $applicationsId, int $documentTypeId, $file): array
     {
+        $this->validateOssBucket();
+
         // Get OSS client
         $ossClient = $this->ossService->getClient();
         if (! $ossClient) {
@@ -88,6 +99,7 @@ class DocumentInfoService
             $documentInfo->document_type_id = $documentTypeId;
             $documentInfo->document_file_name = 'temp'; // Temporary filename
             $documentInfo->document_file_type = $extension;
+            $documentInfo->document_file_size = $file->getSize();
             $documentInfo->store_infos_id = 0;
             $documentInfo->deleted = '0';
             $documentInfo->create_date = now();
@@ -98,7 +110,7 @@ class DocumentInfoService
             // Generate filename and upload
             $filename = $applicationsId.'_'.$documentTypeId.'_'.$documentInfosId.'_'.$docTitle.'.'.$extension;
             $object = $objectPath.$filename;
-            $ossClient->uploadFile(config('filesystems.disks.oss.bucket', env('OSS_BUCKET')), $object, $file->getPathname());
+            $ossClient->uploadFile(config('filesystems.disks.oss.bucket'), $object, $file->getPathname());
 
             // Update record with correct filename
             $documentInfo->document_file_name = $filename;
@@ -124,64 +136,61 @@ class DocumentInfoService
 
     public function deleteAppDocument(int $applicationsId, array $documentInfosIds): array
     {
-        $deletedCount = 0;
-        $errors = [];
+        $this->validateOssBucket();
 
+        // Pre-validate all documents exist before starting deletions
         foreach ($documentInfosIds as $documentInfosId) {
-            try {
-                // Find the document
-                $document = DocumentInfo::where('document_infos_id', $documentInfosId)
-                    ->where('applications_id', $applicationsId)
-                    ->where('deleted', '0')
-                    ->first();
+            $exists = DocumentInfo::where('document_infos_id', $documentInfosId)
+                ->where('applications_id', $applicationsId)
+                ->where('deleted', '0')
+                ->exists();
 
-                if (! $document) {
-                    throw new Exception("Document {$documentInfosId} not found");
-                }
-
-                // Get OSS client
-                $ossClient = $this->ossService->getClient();
-                if ($ossClient) {
-                    // Delete from OSS
-                    $application = Applications::find($applicationsId);
-                    if ($application) {
-                        $appCreateDate = $application->create_date;
-                        $year = date('Y', strtotime($appCreateDate));
-                        $month = date('m', strtotime($appCreateDate));
-                        $objectPath = $year.'/'.$month.'/';
-
-                        $object = $objectPath.$document->document_file_name;
-
-                        try {
-                            $ossClient->deleteObject(config('filesystems.disks.oss.bucket', env('OSS_BUCKET')), $object);
-                        } catch (OssException $e) {
-                            // Log error but continue with database deletion
-                        }
-                    }
-                }
-
-                // Mark as deleted in database
-                $document->deleted = '1';
-                $document->modify_date = now();
-                $document->save();
-
-                $deletedCount++;
-
-            } catch (Exception $e) {
-                $errors[] = "Failed to delete document {$documentInfosId}: ".$e->getMessage();
+            if (! $exists) {
+                throw new Exception("Document {$documentInfosId} not found");
             }
         }
 
-        $message = "Successfully deleted {$deletedCount} document(s)";
-        if (! empty($errors)) {
-            $message .= '. Errors: '.implode(', ', $errors);
+        $deletedIds = [];
+
+        // Get OSS client and application details once outside the loop
+        $ossClient = $this->ossService->getClient();
+        $application = Applications::find($applicationsId);
+        $objectPath = null;
+
+        if ($application) {
+            $appCreateDate = $application->create_date;
+            $year = date('Y', strtotime($appCreateDate));
+            $month = date('m', strtotime($appCreateDate));
+            $objectPath = $year.'/'.$month.'/';
         }
 
-        return [
-            'message' => $message,
-            'deleted_count' => $deletedCount,
-            'errors' => $errors,
-        ];
+        foreach ($documentInfosIds as $documentInfosId) {
+            // Find the document (should exist since pre-validated)
+            $document = DocumentInfo::where('document_infos_id', $documentInfosId)
+                ->where('applications_id', $applicationsId)
+                ->where('deleted', '0')
+                ->first();
+
+            // Delete from OSS if client and path available
+            if ($ossClient && $objectPath) {
+                $object = $objectPath.$document->document_file_name;
+
+                try {
+                    $ossClient->deleteObject(config('filesystems.disks.oss.bucket'), $object);
+                } catch (OssException $e) {
+                    LogService::error('Failed to delete from OSS', ['error' => $e->getMessage(), 'document_id' => $document->document_infos_id]);
+                }
+            }
+
+            // Mark as deleted in database
+            $document->deleted = '1';
+            $document->modify_date = now();
+            $document->save();
+
+            $deletedIds[] = $documentInfosId;
+        }
+
+        return $deletedIds;
     }
 
     private function getAllDocuments($application): array
@@ -208,6 +217,7 @@ class DocumentInfoService
                 'document_type_id',
                 'document_file_name',
                 'document_file_type',
+                'document_file_size',
                 'RAMCI_token1',
                 'RAMCI_token2',
                 'RAMCI_generate_date',
@@ -236,6 +246,8 @@ class DocumentInfoService
 
             return $requiredDocuments;
         } catch (Exception $e) {
+            LogService::error('Error in getRequiredDocumentsList', ['error' => $e]);
+
             return [];
         }
     }
@@ -265,6 +277,8 @@ class DocumentInfoService
 
             return $docs;
         } catch (Exception $e) {
+            LogService::error('Error in getOptionalDocumentsList', ['error' => $e]);
+
             return [];
         }
     }
@@ -272,28 +286,14 @@ class DocumentInfoService
     private function getFormattedDocumentFile($application, $doc): array
     {
         try {
-            $applicationsId = $application->applications_id;
-            $appCreateDate = $application->create_date;
-
-            // Initialize OSS client
-            try {
-                $ossClient = $this->ossService->getClient();
-            } catch (Exception $e) {
-                $ossClient = null;
-            }
-
-            $fileSize = 0;
-            $signedUrl = '';
-            if ($ossClient && $appCreateDate && $doc->document_file_name && $doc->document_file_type) {
-                $fileSize = $this->getFileSizeFromOSS($ossClient, $applicationsId, $appCreateDate, $doc, $signedUrl);
-            }
+            $signedUrl = $this->getSignedUrlForDocument($doc, $application->applications_id, $application->create_date);
 
             $uploaded = [
                 'document_infos_id' => $doc->document_infos_id,
                 'document_type_id' => $doc->document_type_id,
                 'document_file_name' => $doc->document_file_name,
                 'document_file_type' => $doc->document_file_type,
-                'document_file_size' => $fileSize,
+                'document_file_size' => $doc->document_file_size,
                 'signed_url' => $signedUrl,
                 'RAMCI_token1' => $doc->RAMCI_token1,
                 'RAMCI_token2' => $doc->RAMCI_token2,
@@ -305,35 +305,10 @@ class DocumentInfoService
 
             return $this->formatUploadedFile($uploaded);
         } catch (Exception $e) {
+            LogService::error('Error in getFormattedDocumentFile', ['error' => $e]);
+
             return [];
         }
-    }
-
-    /**
-     * Get file size from OSS using signed URL approach (matches legacy getFileSize).
-     * Note: This makes an HTTP request per document, but documents per application are typically few (< 10),
-     * so performance impact is minimal and acceptable for accurate file size display.
-     */
-    private function getFileSizeFromOSS($ossClient, $applicationsId, $appCreateDate, $doc, &$signedUrl): int
-    {
-        $fileSize = 0;
-        $docTitle = $doc->sysDocument ? $doc->sysDocument->documents_title : '';
-        $objectPath = date('Y', strtotime($appCreateDate)).'/'.date('m', strtotime($appCreateDate)).'/';
-        $object = $applicationsId.'_'.$doc->document_type_id.'_'.$doc->document_infos_id.'_'.$docTitle.'.'.$doc->document_file_type;
-
-        try {
-            $signedUrl = $ossClient->signUrl(config('filesystems.disks.oss.bucket', env('OSS_BUCKET')), $objectPath.$object, 3600); // 1 hour expiry
-            $signedUrl = str_replace('http://', 'https://', $signedUrl);
-            $headers = get_headers($signedUrl, true); // Note: Blocking HTTP call - consider caching or async processing
-            if ($headers && isset($headers['Content-Length'])) {
-                $fileSize = (int) $headers['Content-Length'];
-            }
-        } catch (OssException $e) {
-            $fileSize = 0;
-            $signedUrl = '';
-        }
-
-        return $fileSize;
     }
 
     private function formatUploadedFile(array $uploaded): array
@@ -344,7 +319,7 @@ class DocumentInfoService
             'file_type' => $uploaded['document_file_type'],
             // document_file_size is in bytes from OSS.
             // Format to three decimal places for MB, similar to legacy output.
-            'file_size' => $uploaded['document_file_size'] ? number_format($uploaded['document_file_size'] / (1024 * 1024), 3) : '0.000',
+            'file_size' => $this->formatBytes($uploaded['document_file_size']),
             'file_url' => $uploaded['signed_url'] ?: $uploaded['document_file_name'],
             'upload_date' => $uploaded['modify_date'] ?: $uploaded['create_date'],
         ];
@@ -376,11 +351,35 @@ class DocumentInfoService
         ];
     }
 
+    /**
+     * Converts bytes to a human-readable format (e.g., KB, MB, GB).
+     */
+    private function formatBytes(?int $bytes, int $precision = 2): string
+    {
+        if (is_null($bytes)) {
+            $bytes = 0;
+        }
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $bytes = max($bytes, 0);
+        $pow = floor(($bytes ? log($bytes) : 0) / log(1024));
+        $pow = min($pow, count($units) - 1);
+
+        if ($bytes === 0) {
+            return '0';
+        }
+
+        $bytes /= (1 << (10 * $pow)); // Option 1: Using bit shift for 1024
+
+        return round($bytes, $precision).' '.$units[$pow];
+    }
+
     private function getSignedUrlForDocument($doc, $applicationsId, $appCreateDate): string
     {
         try {
             $ossClient = $this->ossService->getClient();
         } catch (Exception $e) {
+            LogService::error('Error initializing OSS client', ['error' => $e]);
+
             return '';
         }
 
@@ -393,10 +392,12 @@ class DocumentInfoService
         $object = $applicationsId.'_'.$doc->document_type_id.'_'.$doc->document_infos_id.'_'.$docTitle.'.'.$doc->document_file_type;
 
         try {
-            $signedUrl = $ossClient->signUrl(config('filesystems.disks.oss.bucket', env('OSS_BUCKET')), $objectPath.$object, 3600); // 1 hour expiry
+            $signedUrl = $ossClient->signUrl(config('filesystems.disks.oss.bucket'), $objectPath.$object, 3600); // 1 hour expiry
 
             return str_replace('http://', 'https://', $signedUrl);
         } catch (OssException $e) {
+            LogService::error('Error generating signed URL', ['error' => $e, 'object' => $object]);
+
             return '';
         }
     }
