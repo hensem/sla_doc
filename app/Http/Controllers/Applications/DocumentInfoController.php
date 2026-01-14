@@ -25,14 +25,23 @@ class DocumentInfoController extends Controller
 
             $result = $this->documentInfoService->getAppDocuments($applicationsId);
 
-            return response()->json($result);
+            return response()->json([
+                'data' => [
+                    'code' => 'SUCCESS',
+                    'message' => 'Success.',
+                    'body' => $result,
+                ],
+            ]);
 
         } catch (Exception $e) {
             LogService::error('getDocuments Error', $e->getMessage());
 
             return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while fetching documents.',
+                'data' => [
+                    'code' => 'ERROR',
+                    'message' => 'An error occurred while fetching documents.',
+                    'body' => null,
+                ],
             ], 500);
         }
     }
@@ -44,13 +53,15 @@ class DocumentInfoController extends Controller
             $documents = $request->document;
 
             $uploadedDocuments = [];
-            foreach ($documents as $doc) {
-                $documentTypeId = (int) $doc['document_type_id'];
-                $file = $doc['file'];
+            \DB::transaction(function () use ($applicationsId, $documents, &$uploadedDocuments) {
+                foreach ($documents as $doc) {
+                    $documentTypeId = (int) $doc['document_type_id'];
+                    $file = $doc['file'];
 
-                $result = $this->documentInfoService->uploadAppDocument($applicationsId, $documentTypeId, $file);
-                $uploadedDocuments[] = $result;
-            }
+                    $result = $this->documentInfoService->uploadAppDocument($applicationsId, $documentTypeId, $file);
+                    $uploadedDocuments[] = $result;
+                }
+            });
 
             return response()->json([
                 'data' => [
@@ -69,7 +80,7 @@ class DocumentInfoController extends Controller
             return response()->json([
                 'data' => [
                     'code' => 'ERROR',
-                    'message' => $e->getMessage(),
+                    'message' => 'An error occurred while uploading documents.',
                     'body' => null,
                 ],
             ], 500);
@@ -107,7 +118,7 @@ class DocumentInfoController extends Controller
             return response()->json([
                 'data' => [
                     'code' => 'ERROR',
-                    'message' => $e->getMessage(),
+                    'message' => 'An error occurred while deleting documents.',
                     'body' => null,
                 ],
             ], $statusCode);
