@@ -109,6 +109,7 @@ class ApplicationService
                             case 'econtract':
                             case 'region':
                                 $appList->orderByRaw("LOWER(applications.application_status) $direction");
+                                break;
                             case 'task_name':
                                 $appList->leftJoin('application_task', 'application_task.applications_id', '=', 'applications.applications_id')
                                     ->leftJoin('task', 'task.task_id', '=', 'application_task.task_id')
@@ -122,6 +123,7 @@ class ApplicationService
                             case 'agreement_status':
                             case 'application_sla':
                                 $sortLater = ['column' => $column, 'direction' => $direction];
+                                break;
                             default:
                                 $appList->orderBy("applications.$column", $direction);
                                 break;
@@ -304,6 +306,8 @@ class ApplicationService
                 'incorporation_date' => $appDetails->incorporation_date,
                 'creation_flow' => $appDetails->creation_flow,
                 'preferred_merchant_id' => $this->generateMerchantId($appDetails),
+                'sales_pic' => $appDetails->sales_pic,
+                'region' => $appDetails->region,
                 'task' => [
                     'task_id' => optional($appDetails->task)->task_id,
                     'app_task_pic' => optional($appDetails->applicationTask)->app_task_pic,

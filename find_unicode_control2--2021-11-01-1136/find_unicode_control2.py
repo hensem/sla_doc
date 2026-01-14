@@ -17,6 +17,7 @@ import importlib
 from stat import *
 
 def _unicode(line, encoding):
+    """Decode a line of text to unicode."""
     if isinstance(line, str):
         return line
     return line.decode(encoding)
@@ -38,16 +39,22 @@ verbose_mode = False
 
 # Print to stderr in verbose mode.
 def eprint(*args, **kwargs):
+    """Print to stderr in verbose mode."""
     if verbose_mode:
         print(*args, file=sys.stderr, **kwargs)
 
 # Decode a single latin1 line.
 def decodeline(inf):
+    """Decode a single latin1 line."""
     return do_unicode(inf, 'utf-8')
 
 # Make a text string from a file, attempting to decode from latin1 if necessary.
 # Other non-utf-8 locales are not supported at the moment.
 def getfiletext(filename):
+    """
+    Make a text string from a file, attempting to decode from latin1 if necessary.
+    Other non-utf-8 locales are not supported at the moment.
+    """
     text = None
     with open(filename) as infile:
         try:
@@ -73,6 +80,9 @@ def getfiletext(filename):
         return None
 
 def analyze_text_detailed(filename, text, disallowed, msg):
+    """
+    Analyze text for disallowed characters, printing line numbers.
+    """
     line = 0
     warned = False
     for t in text:
@@ -88,6 +98,10 @@ def analyze_text_detailed(filename, text, disallowed, msg):
 # set to speed up analysis.  FIXME: Add a slow mode to get line numbers in files
 # that have these disallowed chars.
 def analyze_text(filename, text, disallowed, msg):
+    """
+    Look for disallowed characters in the text.  We reduce all characters into a
+    set to speed up analysis.
+    """
     if detailed_mode:
         analyze_text_detailed(filename, text, disallowed, msg)
         return
@@ -98,6 +112,9 @@ def analyze_text(filename, text, disallowed, msg):
         eprint('%s: OK' % filename)
 
 def should_read(f):
+    """
+    Check if a file should be read based on its mime type and path.
+    """
     args = ['file', '--mime-type', f]
     proc = subprocess.Popen(args, stdout=subprocess.PIPE)
     m = [decodeline(x[:-1]) for x in proc.stdout][0].split(':')[1].strip()
@@ -113,6 +130,7 @@ def should_read(f):
 
 # Get file text and feed into analyze_text.
 def analyze_file(f, disallowed, msg):
+    """Get file text and feed into analyze_text."""
     eprint('%s: Reading file' % f)
     if should_read(f):
         text = getfiletext(f)
@@ -123,6 +141,7 @@ def analyze_file(f, disallowed, msg):
 
 # Actual implementation of the recursive descent into directories.
 def analyze_any(p, disallowed, msg):
+    """Actual implementation of the recursive descent into directories."""
     mode = os.stat(p).st_mode
     if S_ISDIR(mode):
         analyze_dir(p, disallowed, msg)
@@ -133,15 +152,20 @@ def analyze_any(p, disallowed, msg):
 
 # Recursively analyze files in the directory.
 def analyze_dir(d, disallowed, msg):
+    """Recursively analyze files in the directory."""
     for f in os.listdir(d):
         analyze_any(os.path.join(d, f), disallowed, msg)
 
 def analyze_paths(paths, disallowed, msg):
+    """Analyze a list of paths."""
     for p in paths:
         analyze_any(p, disallowed, msg)
 
 # All control characters.  We omit the ascii control characters.
 def nonprint_unicode(c):
+    """
+    Check if a character is a non-printable unicode character, omitting ascii control characters.
+    """
     cat = unicodedata.category(c)
     if cat.startswith('C') and cat != 'Cc':
         return True
