@@ -121,8 +121,11 @@ Route::middleware(['request.addRequestID'])->group(function () {
 
             // 17.0 Verification
             Route::get('/get_channel_mdr_settings/{applicationsID}', [VerificationController::class, 'getChannelMdrSettings']);
-            Route::post('/update_channel_mdr_settings/{application_id}', [VerificationController::class, 'updateChannelMdrSettings']);
+            Route::post('/update_channel_mdr_settings/{applicationsID}', [VerificationController::class, 'updateChannelMdrSettings']);
+            Route::post('/update_channel_account_settings/{applicationsID}', [VerificationController::class, 'updateChannelAccountSettings']);
             Route::post('/get_possible_merchant_ids', [VerificationController::class, 'getPossibleMerchantIds']);
+            Route::get('/get_fiuu_terminal_vendors', [VerificationController::class, 'getFiuuTerminalVendors']);
+            Route::post('/get_own_terminal_vendors', [VerificationController::class, 'getOwnTerminalVendors']);
 
             // 18.0 Document Info
             Route::get('/get_app_documents/{applicationsID}', [DocumentInfoController::class, 'getAppDocuments']);

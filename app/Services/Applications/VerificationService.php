@@ -5,11 +5,16 @@ namespace App\Services\Applications;
 use App\Models\EForm\Applications;
 use App\Models\EForm\ApplicationTask;
 use App\Models\EForm\ChannelOfferMerchantDetails;
+use App\Models\EForm\CompileDocInfo;
+use App\Models\EForm\EfMraSetting;
 use App\Models\EForm\PlanInfos;
 use App\Models\EForm\Task;
+use App\Models\EForm\TerminalVendor;
 use App\Models\Master\Profile;
+use App\Services\LogService;
 use App\Services\Task\TaskService;
 use Exception;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
@@ -17,9 +22,13 @@ use Exception;
  * @SuppressWarnings(PHPMD.NPathComplexity)
  * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
  * @SuppressWarnings(PHPMD.ElseExpression)
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
  */
 class VerificationService
 {
+    /**
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     */
     public function getChannelMdrSettings(int $applicationsId): array
     {
         try {
@@ -102,6 +111,9 @@ class VerificationService
         }
     }
 
+    /**
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     */
     public function updateChannelMdrSettings(int $applicationsId, array $data): array
     {
         try {
@@ -233,6 +245,164 @@ class VerificationService
 
         } catch (Exception $e) {
             throw new Exception('Failed to fetch possible merchant IDs: '.$e->getMessage(), 0, $e);
+        }
+    }
+
+    public function getFiuuTerminalVendors(): array
+    {
+        try {
+
+            // Get terminal vendors from terminal_vendor table
+            $terminalVendors = TerminalVendor::where('deleted', '0')
+                ->whereNotNull('terminal_vendor_name')
+                ->where('terminal_vendor_name', '!=', '')
+                ->orderBy('terminal_vendor_name')
+                ->select('id', 'terminal_vendor_name', 'terminal_vendor_email')
+                ->get()
+                ->toArray();
+
+            return [
+                'terminal_vendors' => $terminalVendors,
+            ];
+
+        } catch (Exception $e) {
+            throw new Exception('Failed to fetch fiuu terminal vendors: '.$e->getMessage(), 0, $e);
+        }
+    }
+
+    public function getOwnTerminalVendors(array $params = []): array
+    {
+        try {
+            $salesPic = $params['sales_pic'];
+            $region = $params['region'] ?? 'MY';
+
+            // Get terminal vendors from ef_mrasettings where template name is 'terminal_vendor'
+            $terminalVendors = $this->getTerminalVendorsFromMraSettings($salesPic, $region);
+
+            // Ensure we always return an array
+            if (! is_array($terminalVendors)) {
+                $terminalVendors = [];
+            }
+
+            return [
+                'terminal_vendors' => $terminalVendors,
+            ];
+
+        } catch (Exception $e) {
+            throw new Exception('Failed to fetch own terminal vendors: '.$e->getMessage(), 0, $e);
+        }
+    }
+
+    private function getTerminalVendorsFromMraSettings(string $salesPic, string $region): array
+    {
+        $terminalVendors = [];
+        $mraSetting = EfMraSetting::with('templateSetting')
+            ->whereHas('templateSetting', function ($query) {
+                $query->where('name', 'ownTerminalBody');
+            })
+            ->where('merchantID', $salesPic)
+            ->where('region', $region)
+            ->first();
+
+        if ($mraSetting && ! empty($mraSetting->selected_values)) {
+            // Try to decode as JSON first, then fallback to comma-separated
+            $decoded = json_decode($mraSetting->selected_values, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                $terminalVendors = $decoded;
+            } else {
+                // Fallback to comma-separated values
+                $terminalVendors = array_filter(
+                    array_map('trim', explode(',', $mraSetting->selected_values)),
+                    function ($v) {
+                        return $v !== '';
+                    }
+                );
+            }
+        }
+
+        return $terminalVendors;
+    }
+
+    public function updateChannelAccountSettings(int $applicationsId, array $data): array
+    {
+        try {
+            // Check if there's an in-progress task with task_id=TASK_UPDATE_ACCOUNT_SETTING for this application
+            $existingTask = ApplicationTask::where('applications_id', $applicationsId)
+                ->where('task_id', Task::TASK_UPDATE_ACCOUNT_SETTING)
+                ->where('app_task_status', Task::STATUS_IN_PROGRESS)
+                ->exists();
+
+            if (! $existingTask) {
+                throw new Exception('No application task found');
+            }
+
+            // Get application
+            $application = Applications::where('applications_id', $applicationsId)
+                ->where('application_status', Applications::STATUS_PENDING_VERIFICATION)
+                ->first();
+
+            if (! $application) {
+                throw new Exception('Application not found or not in pending verification status');
+            }
+
+            $userEmail = auth()->check() ? auth()->user()->email : 'system';
+            $currentDateTime = now()->format('Y-m-d H:i:s');
+
+            // Prepare history entry
+            $history = $currentDateTime.' - Approved by '.$userEmail."\tmerchantID=".$data['merchant_id'];
+
+            $taskService = app(TaskService::class);
+
+            // Wrap all database operations in a transaction for atomicity
+            DB::transaction(function () use ($application, $applicationsId, $data, $userEmail, $currentDateTime, $history, $taskService) {
+                // Update applications table
+                $application->update([
+                    'creation_flow' => $data['creation_flow'],
+                    'approve_date' => $currentDateTime,
+                    'incorporation_date' => $data['incorporation_date'],
+                    'merchantID' => $data['merchant_id'],
+                    'parent' => $data['parent_merchant_id'],
+                    'terminal_vendor' => $data['terminal_vendor'],
+                    'application_status_by' => $userEmail,
+                    'applications_history' => ($application->applications_history ? $application->applications_history."\n" : '').$history,
+                ]);
+
+                // Update channel_offer_merchant_details where channel_enabled='Pending'
+                ChannelOfferMerchantDetails::where('applications_id', $applicationsId)
+                    ->where('channel_enabled', 'Pending')
+                    ->update(['merchantID' => $data['merchant_id']]);
+
+                // Update compile_doc_infos
+                $affectedRows = CompileDocInfo::where('applications_id', $applicationsId)
+                    ->update([
+                        'merchantID' => $data['merchant_id'],
+                        'updated_at' => $currentDateTime,
+                    ]);
+
+                // Log if no compile_doc_infos were updated (unexpected scenario)
+                if ($affectedRows === 0) {
+                    LogService::info("No CompileDocInfo records updated for applications_id: {$applicationsId}", ['applications_id' => $applicationsId]);
+                }
+
+                // Update task status to completed
+                $taskService->updateApplicationTaskStatus((object) [
+                    'applications_id' => $applicationsId,
+                    'task_id' => Task::TASK_UPDATE_ACCOUNT_SETTING,
+                    'app_task_completed_at' => $currentDateTime,
+                    'app_task_status' => Task::STATUS_COMPLETED,
+                ]);
+            });
+
+            return [
+                'code' => 'SUCCESS',
+                'message' => 'Success.',
+                'body' => [
+                    'applications_id' => $applicationsId,
+                ],
+            ];
+
+        } catch (Exception $e) {
+            throw new Exception('Failed to update channel account settings: '.$e->getMessage(), 0, $e);
         }
     }
 }
