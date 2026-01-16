@@ -67,9 +67,10 @@ class ReviewComment extends Model
         return $this->belongsTo(ReviewComment::class, 'rc_parent_id', 'rc_id');
     }
 
-    public function scopeForApp($query, $appId, $cat = null)
+    public function scopeForApp($query, $appId, $rcId = null, $cat = null)
     {
         return $query->where('applications_id', $appId)
+            ->when($rcId, fn ($q) => $q->where('rc_id', $rcId))
             ->when($cat, fn ($q) => $q->where('rc_category', $cat));
     }
 

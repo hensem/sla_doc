@@ -6,6 +6,9 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @SuppressWarnings(PHPMD.TooManyPublicMethods)
+ */
 class Applications extends Model
 {
     // Application status constants
@@ -205,6 +208,12 @@ class Applications extends Model
             ->latestOfMany('channel_offer_details_ino');
     }
 
+    public function applicationTasks()
+    {
+        return $this->hasMany(ApplicationTask::class, 'applications_id', 'applications_id')
+            ->whereNull('app_task_completed_at');
+    }
+
     public function applicationTask()
     {
         return $this->hasOne(ApplicationTask::class, 'applications_id', 'applications_id')
@@ -225,7 +234,7 @@ class Applications extends Model
             'task_id',
             'applications_id',
             'task_id'
-        );
+        )->whereNull('application_task.app_task_completed_at');
     }
 
     public function bankInfos()
