@@ -3,7 +3,7 @@
 namespace App\Models\EForm;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ApplicationTask extends Model
 {
@@ -29,13 +29,13 @@ class ApplicationTask extends Model
         'updated_at',
     ];
 
-    public function task(): HasOne
+    public function task(): BelongsTo
     {
-        return $this->hasOne(Task::class, 'task_id');
+        return $this->belongsTo(Task::class, 'task_id', 'task_id');
     }
 
-    public function application(): HasOne
+    public function application(): BelongsTo
     {
-        return $this->hasOne(Applications::class, 'applications_id');
+        return $this->belongsTo(Applications::class, 'applications_id', 'applications_id');
     }
 }

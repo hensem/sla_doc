@@ -117,11 +117,14 @@ class VerificationService
     public function updateChannelMdrSettings(int $applicationsId, array $data): array
     {
         try {
-            // Check if there's a pending task with task_id=TASK_SET_MDR_SETTING for this application
+            // Check if there's a pending task with task_id=TASK_SET_MDR_SETTING or TASK_RECHECK_MDR_SETTING for this application
             $pendingTask = ApplicationTask::where('applications_id', $applicationsId)
-                ->where('task_id', Task::TASK_SET_MDR_SETTING)
-                ->where('app_task_status', Task::STATUS_PENDING)
-                ->exists();
+                ->where('app_task_status', Task::STATUS_IN_PROGRESS)
+                ->where(function ($query) {
+                    $query->where('task_id', Task::TASK_SET_MDR_SETTING)
+                        ->orWhere('task_id', Task::TASK_RECHECK_MDR_SETTING);
+                })
+                ->first();
 
             if (! $pendingTask) {
                 throw new Exception('No application task found');
@@ -150,37 +153,36 @@ class VerificationService
 
                 // Process channel updates
                 foreach ($planData['channels'] as $channelData) {
-                    $channelOffer = ChannelOfferMerchantDetails::where('applications_id', $applicationsId)
+                    $channel = $channelData['channel'];
+                    $rate = $channelData['rate'] / 100; // Convert percentage to decimal
+                    $cost = $channelData['cost'];
+
+                    // Prepare misc_fee using PHP serialize (matching legacy system)
+                    $miscFee = [
+                        'refund_fee' => $channelData['misc_fee']['refund_fee'] ?? 0,
+                        'gateway_fee' => $channelData['misc_fee']['gateway_fee'] ?? 0,
+                        'chargeback_fee' => $channelData['misc_fee']['chargeback_fee'] ?? 0,
+                    ];
+
+                    // Update channel offer merchant details
+                    $updateData = [
+                        'fee_option' => $channelData['fee_option'] ?? 'default',
+                        'onflexi' => $channelData['onflexi'] ?? 'D',
+                        'rate' => $rate,
+                        'cost' => $cost,
+                        'mdr_charge_type' => (int) ($channelData['mdr_charge_type'] ?? 0),
+                        'cap_limit' => $channelData['cap_limit'] ?? 'NA',
+                        'cap_amt' => $channelData['cap_amt'] ?? 0,
+                        'misc_fee' => serialize($miscFee), // Use PHP serialize like legacy system
+                    ];
+
+                    $updated = ChannelOfferMerchantDetails::where('applications_id', $applicationsId)
                         ->where('channel', $channelData['channel'])
                         ->where('channel_offer_details_ino', $channelData['channel_offer_details_ino'])
-                        ->where('channel_enabled', 'Pending') // Only update channels that are currently 'Pending' (matching legacy logic)
-                        ->first();
+                        ->where('channel_enabled', 'Pending')
+                        ->update($updateData);
 
-                    if ($channelOffer) {
-
-                        $channel = $channelData['channel'];
-                        $rate = $channelData['rate'] / 100; // Convert percentage to decimal
-                        $cost = $channelData['cost'];
-
-                        // Prepare misc_fee using PHP serialize (matching legacy system)
-                        $miscFee = [
-                            'refund_fee' => $channelData['misc_fee']['refund_fee'] ?? 0,
-                            'gateway_fee' => $channelData['misc_fee']['gateway_fee'] ?? 0,
-                            'chargeback_fee' => $channelData['misc_fee']['chargeback_fee'] ?? 0,
-                        ];
-
-                        // Update channel offer merchant details
-                        $channelOffer->update([
-                            'fee_option' => $channelData['fee_option'] ?? 'default',
-                            'onflexi' => $channelData['onflexi'] ?? 'D',
-                            'rate' => $rate,
-                            'cost' => $cost,
-                            'mdr_charge_type' => (int) ($channelData['mdr_charge_type'] ?? 0),
-                            'cap_limit' => $channelData['cap_limit'] ?? 'NA',
-                            'cap_amt' => $channelData['cap_amt'] ?? 0,
-                            'misc_fee' => serialize($miscFee), // Use PHP serialize like legacy system
-                        ]);
-
+                    if ($updated > 0) {
                         // Log changes for history
                         $history .= date('Y-m-d H:i:s').' - rate changed to '.$rate.' by '.$userEmail.' ['.$channel."]\n";
                         $history .= date('Y-m-d H:i:s').' - cost changed to '.$cost.' by '.$userEmail.' ['.$channel."]\n";
@@ -201,7 +203,7 @@ class VerificationService
             $taskService = app(TaskService::class);
             $taskService->updateApplicationTaskStatus((object) [
                 'applications_id' => $applicationsId,
-                'task_id' => Task::TASK_SET_MDR_SETTING,
+                'task_id' => $pendingTask->task_id,
                 'app_task_completed_at' => now()->format('Y-m-d H:i:s'),
                 'app_task_status' => Task::STATUS_COMPLETED,
             ]);

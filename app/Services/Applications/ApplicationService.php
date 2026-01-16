@@ -46,6 +46,7 @@ class ApplicationService
                 ->with([
                     'channelOfferMerchantDetails',
                     'applicationTask',
+                    'applicationTasks.task.taskRole',
                     'task.taskRole',
                     'byUser',
                     'bankInfos',
@@ -169,7 +170,7 @@ class ApplicationService
 
             $collection = $appList->get();
 
-            $transformed = $collection->map(function ($app) {
+            $transformed = $collection->map(function ($app) use ($filterRoleName) {
                 $agreementStatus = null;
                 if ($app->econtract == 'N') {
                     $agreementStatus = 'Physical';
@@ -207,12 +208,31 @@ class ApplicationService
                     'agreement_status' => $agreementStatus,
                     'acknowledge_date' => optional($comd ?? null)->acknowledge_date,
 
-                    'task' => [
-                        'task_name' => optional($app->task)->task_name,
-                        'app_task_pic' => optional($app->applicationTask)->app_task_pic,
-                        'app_task_assigned' => optional($app->applicationTask)->app_task_assigned_at,
-                        'task_sla' => optional($app->task)->app_task_sla,
-                    ],
+                    'task' => (function () use ($app, $filterRoleName) {
+                        $appTask = $filterRoleName
+                            ? $app->applicationTasks->first(function ($task) use ($filterRoleName) {
+                                return optional(optional($task->task)->taskRole)->task_role_name === $filterRoleName;
+                            })
+                            : $app->applicationTasks->first();
+
+                        if (! $appTask) {
+                            return [
+                                'task_name' => null,
+                                'task_role_name' => null,
+                                'app_task_pic' => null,
+                                'app_task_assigned' => null,
+                                'task_sla' => null,
+                            ];
+                        }
+
+                        return [
+                            'task_name' => optional($appTask->task)->task_name,
+                            'task_role_name' => optional(optional($appTask->task)->taskRole)->task_role_name,
+                            'app_task_pic' => $appTask->app_task_pic,
+                            'app_task_assigned' => $appTask->app_task_assigned_at,
+                            'task_sla' => optional($appTask->task)->def_sla_days,
+                        ];
+                    })(),
                 ];
             });
 
