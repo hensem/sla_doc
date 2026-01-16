@@ -29,6 +29,8 @@ class Applications extends Model
 
     public const STATUS_REQUEST_REFILL = 'Request_Refill';
 
+    public const STATUS_SCREENING = 'Screening';
+
     public const STATUS_PENDING_APPROVAL = 'Pending_Approval';
 
     public const STATUS_PENDING_VERIFICATION = 'Pending_Verification';
