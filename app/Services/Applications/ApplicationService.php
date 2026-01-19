@@ -40,7 +40,8 @@ class ApplicationService
 
             $activeRoleId = $filterRoleId ?? $getUserRole;
 
-            $isCompleteFilter = (isset($filters['application_status']) && $filters['application_status'] == 'Complete') || isset($filters['complete_date']);
+            $applicationStatusFilter = $filters['application_status'] ?? null;
+            $isCompleteFilter = (isset($applicationStatusFilter) && (is_array($applicationStatusFilter) ? array_intersect($applicationStatusFilter, ['Complete', 'Processing', 'Rejected']) : in_array($applicationStatusFilter, ['Complete', 'Processing', 'Rejected']))) || isset($filters['complete_date']);
 
             $appList = Applications::query()
                 ->with([
@@ -71,6 +72,16 @@ class ApplicationService
                             break;
                         default:
                             $appList->whereBetween($column, [$value['from'],  $value['to']]);
+                            break;
+                    }
+                } elseif (is_array($value)) {
+                    switch ($column) {
+                        case 'application_status':
+                            $appList->whereIn("applications.$column", $value);
+                            break;
+                        default:
+                            // For other array filters, you might need specific handling
+                            // For now, we'll skip them as they may not be supported
                             break;
                     }
                 } elseif (! is_array($value)) {
@@ -319,6 +330,8 @@ class ApplicationService
                 'econtract' => $appDetails->econtract,
                 'agreement_status' => $agreementStatus,
                 'company' => $appDetails->company,
+                'merchant_id' => $appDetails->merchantID,
+                'terminal_vendor' => $appDetails->terminal_vendor,
                 'by' => optional($appDetails->byUser)->user_id,
                 'acknowledge_date' => optional($comd)->acknowledge_date,
                 'terminal_owner' => $appDetails->terminal_owner,
