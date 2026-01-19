@@ -10,6 +10,7 @@ use App\Http\Controllers\Applications\StoreChannelController;
 use App\Http\Controllers\Applications\StoreController;
 use App\Http\Controllers\Applications\VerificationController;
 use App\Http\Controllers\BaseControllers\AuthController;
+use App\Http\Controllers\ChannelOnBoardController;
 use App\Http\Controllers\FallbackController;
 use App\Http\Controllers\ReviewComment\ReviewCommentController;
 use App\Http\Controllers\ScreenResultController;
@@ -127,10 +128,17 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::get('/get_fiuu_terminal_vendors', [VerificationController::class, 'getFiuuTerminalVendors']);
             Route::post('/get_own_terminal_vendors', [VerificationController::class, 'getOwnTerminalVendors']);
 
-            // 18.0 Document Info
+            // 19.0 Document Info
             Route::get('/get_app_documents/{applicationsID}', [DocumentInfoController::class, 'getAppDocuments']);
             Route::post('/upload_app_document', [DocumentInfoController::class, 'uploadAppDocument']);
             Route::patch('/delete_app_document/{applicationsID}', [DocumentInfoController::class, 'deleteAppDocument']);
+        });
+
+        // channelonboard route
+        Route::prefix('channelonboard')->group(function () {
+            // 18.0 Channel OnBoard
+            Route::post('/get_bulk_application_submission', [ChannelOnBoardController::class, 'getBulkApplicationSubmission']);
+            Route::post('/get_channel_application_list', [ChannelOnBoardController::class, 'getChannelApplicationList']);
         });
     });
 });

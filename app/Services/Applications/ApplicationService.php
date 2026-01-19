@@ -25,19 +25,11 @@ class ApplicationService
     public function getApplicationList(Request $request, $getUserRole)
     {
         try {
-
             $filters = $request->input('filter', []);
-
             $orderList = $request->input('order', []);
-
             $underwriterRole = TaskRole::where('task_role_name', 'Underwriter')->value('task_role_id');
-
             $filterRoleName = $filters['task_role_name'] ?? null;
-
-            if ($filterRoleName) {
-                $filterRoleId = TaskRole::where('task_role_name', $filterRoleName)->value('task_role_id');
-            }
-
+            $filterRoleId = $filterRoleName ? TaskRole::where('task_role_name', $filterRoleName)->value('task_role_id') : null;
             $activeRoleId = $filterRoleId ?? $getUserRole;
 
             $isCompleteFilter = (isset($filters['application_status']) && $filters['application_status'] == 'Complete') || isset($filters['complete_date']);
