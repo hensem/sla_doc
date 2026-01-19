@@ -5,6 +5,7 @@ namespace App\Http\Controllers\BaseControllers;
 use App\Http\Controllers\Controller;
 use App\Services\Applications\ApplicationService;
 use App\Services\Applications\BankService;
+use App\Services\Applications\ChannelOnBoardService as ChannelOnBoardSvc;
 use App\Services\Applications\ChannelService;
 use App\Services\Applications\DeviceService;
 use App\Services\Applications\DirectorService;
@@ -32,6 +33,8 @@ class ApplicationBaseController extends Controller
 
     protected StoreChannelService $storeChannelService;
 
+    protected ChannelOnBoardSvc $channelOnBoardSvc;
+
     public function __construct(
         UsersTaskRoleService $usersTaskRoleService,
         ApplicationService $applicationService,
@@ -40,7 +43,8 @@ class ApplicationBaseController extends Controller
         BankService $bankService,
         DirectorService $directorService,
         StoreService $storeService,
-        StoreChannelService $storeChannelService
+        StoreChannelService $storeChannelService,
+        ChannelOnBoardSvc $channelOnBoardSvc
     ) {
         $this->usersTaskRoleService = $usersTaskRoleService;
         $this->applicationService = $applicationService;
@@ -50,6 +54,7 @@ class ApplicationBaseController extends Controller
         $this->directorService = $directorService;
         $this->storeService = $storeService;
         $this->storeChannelService = $storeChannelService;
+        $this->channelOnBoardSvc = $channelOnBoardSvc;
     }
 
     protected function logRequest(Request $request, string $message = 'Request Received')
