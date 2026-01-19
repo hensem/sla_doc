@@ -158,7 +158,7 @@ class TaskService
                     });
                 },
             ])
-                ->when($taskRoleId > 0, function ($query, $taskRoleId) {
+                ->when($taskRoleId > 0, function ($query) use ($taskRoleId) {
                     return $query->where('task_role_id', $taskRoleId);
                 })
                 ->get();

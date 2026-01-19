@@ -87,6 +87,11 @@ class UsersTaskRoleService
             }
         }
 
+        // If no users are available, return null
+        if (empty($counts)) {
+            return null;
+        }
+
         // Find the minimum count
         $minCount = min($counts);
 
