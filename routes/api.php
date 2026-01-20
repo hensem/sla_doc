@@ -98,6 +98,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::put('/update_app_task_status', [TaskController::class, 'updateAppTaskStatus']);
             Route::put('/update_app_task_pic', [TaskController::class, 'updateAppTaskPic']);
             Route::get('/get_app_task_by_appID/{applicationsID}', [TaskController::class, 'getAppTaskByAppID']);
+            Route::post('/set_final_app_status', [TaskController::class, 'setFinalAppStatus']);
 
             // 13.0 TASK ASSIGNMENT
             Route::get('/get_ta_setting_details/{taskRoleID}', [TaskController::class, 'getTaSettingDetails']);

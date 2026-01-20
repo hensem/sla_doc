@@ -2,6 +2,7 @@
 
 namespace App\Services\Task;
 
+use App\Models\EForm\Applications;
 use App\Models\EForm\ApplicationTask;
 use App\Models\EForm\Task;
 use App\Models\EForm\TaskAssignmentLog;
@@ -10,8 +11,14 @@ use App\Models\EForm\UserOnDuty;
 use App\Services\LogService;
 use App\Services\UsersTaskRoleService;
 use Carbon\Carbon;
+use Exception;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ */
 class TaskService
 {
     public $iamUserID = '';
@@ -67,6 +74,9 @@ class TaskService
         $qAppTaskInsert->app_task_assigned_by = $appTaskAssignedBy;
         $qAppTaskInsert->app_task_assigned_at = $appTaskAssignedAt;
         $qAppTaskInsert->app_task_status = $data->app_task_status;
+        if ($data->app_task_status === Task::STATUS_COMPLETED) {
+            $qAppTaskInsert->app_task_completed_at = $data->app_task_completed_at ?? Carbon::now();
+        }
         $qAppTaskInsert->save();
 
         return $qAppTaskInsert->applications_id;
@@ -269,5 +279,62 @@ class TaskService
             ->get();
 
         return $q;
+    }
+
+    public function setFinalAppStatus($data)
+    {
+        $applicationsId = $data->application_id;
+        $approvalStatus = $data->approval_status;
+
+        // Wrap multi-step operations in database transaction with pessimistic locking
+        return DB::transaction(function () use ($applicationsId, $approvalStatus) {
+            // Verify application exists and lock for update
+            $application = Applications::where('applications_id', $applicationsId)->lockForUpdate()->first();
+            if (! $application) {
+                throw new HttpResponseException(response()->toAdmin(['message' => 'Application not found'], 'Not Found', 404));
+            }
+
+            // Find current task in progress with task_id 3 or 11 and lock for update
+            $currentTask = ApplicationTask::where('applications_id', $applicationsId)
+                ->where('app_task_status', Task::STATUS_IN_PROGRESS)
+                ->whereIn('task_id', [Task::TASK_REVIEW_APPLICATION_UNDERWRITER, Task::TASK_SET_FINAL_APPROVAL_STATUS])
+                ->lockForUpdate()
+                ->first();
+
+            if (! $currentTask) {
+                throw new HttpResponseException(response()->toAdmin(['message' => 'No valid in-progress task found'], 'Conflict', 409));
+            }
+
+            $taskId = $currentTask->task_id;
+
+            // Complete current task
+            $this->updateApplicationTaskStatus((object) [
+                'applications_id' => $applicationsId,
+                'task_id' => $taskId,
+                'app_task_completed_at' => Carbon::now(),
+                'app_task_status' => Task::STATUS_COMPLETED,
+            ]);
+
+            // Handle approval status logic
+            if ($approvalStatus === 'reject') {
+                app(TaskCompletionService::class)->setFinalAppStatusRejected($applicationsId, $taskId, $this);
+            }
+            if ($approvalStatus === 'approve') {
+                app(TaskCompletionService::class)->setFinalAppStatusApproved($applicationsId, $taskId, $this);
+            }
+            if ($approvalStatus !== 'reject' && $approvalStatus !== 'approve') {
+                throw new HttpResponseException(response()->toAdmin(['message' => 'Invalid approval_status value: '.$approvalStatus], 'Unprocessable Entity', 422));
+            }
+
+            return [
+                'data' => [
+                    'code' => 'SUCCESS',
+                    'message' => 'Success.',
+                    'body' => [
+                        'applications_id' => $applicationsId,
+                    ],
+                ],
+            ];
+        });
     }
 }

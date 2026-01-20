@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\BaseControllers\TaskBaseController;
 use App\Http\Requests\Task\AddTaskRequest;
+use App\Http\Requests\Task\SetFinalAppStatusRequest;
 use App\Http\Requests\Task\UpdateAppTaskStatusRequest;
 use App\Http\Requests\Task\UpdateAutoAssignmentRequest;
 use App\Http\Requests\Task\UpdateTaskRequest;
 use App\Http\Requests\Task\UpdateUserOnDutyRequest;
 use App\Services\LogService;
 use Exception;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Arr;
 
 class TaskController extends TaskBaseController
@@ -245,6 +247,30 @@ class TaskController extends TaskBaseController
             LogService::error('getAppTaskByAppID Error', $e->getMessage());
 
             return response()->toAdmin([], 'Action fail, Please check log.', 500);
+        }
+    }
+
+    public function setFinalAppStatus(SetFinalAppStatusRequest $validated)
+    {
+        LogService::info('setFinalAppStatus init', ['request_class' => static::class, 'request' => $validated->all()]);
+        try {
+            $responseData = $this->taskService->setFinalAppStatus($validated);
+
+            return response()->json($responseData, 200);
+        } catch (HttpResponseException $e) {
+            LogService::error('setFinalAppStatus domain error', ['exception' => $e->getMessage()]);
+
+            // Return the response from the exception
+            return $e->getResponse();
+        } catch (Exception $e) {
+            LogService::error('setFinalAppStatus unexpected error', ['exception' => $e->getMessage()]);
+
+            return response()->json([
+                'data' => [
+                    'code' => 'ERROR',
+                    'message' => 'Unexpected error occurred. Please check log.',
+                ],
+            ], 500);
         }
     }
 }
