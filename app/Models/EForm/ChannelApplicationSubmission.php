@@ -14,6 +14,12 @@ class ChannelApplicationSubmission extends Model
 
     public $timestamps = true;
 
+    public const STATUS_SUBMITTED = 'SUBMITTED';
+
+    public const STATUS_PARTIALLY_REPLIED = 'PARTIALLY_REPLIED';
+
+    public const STATUS_REPLIED = 'REPLIED';
+
     protected $fillable = [
         'channel',
         'country',
@@ -29,9 +35,35 @@ class ChannelApplicationSubmission extends Model
         'submission_date' => 'datetime',
         'last_reply_date' => 'datetime',
         'submission_app_data' => 'array',
+        'total_application' => 'integer',
+        'total_reply' => 'integer',
     ];
 
     protected $appends = ['sla'];
+
+    /**
+     * Relationship to channel_application via submission_id
+     */
+    public function channelApplications()
+    {
+        return $this->hasMany(ChannelApplication::class, 'submission_id', 'submission_id');
+    }
+
+    /**
+     * Scope for submitted status
+     */
+    public function scopeSubmitted($query)
+    {
+        return $query->where('submission_status', self::STATUS_SUBMITTED);
+    }
+
+    /**
+     * Scope by channel
+     */
+    public function scopeByChannel($query, string $channel)
+    {
+        return $query->where('channel', $channel);
+    }
 
     public function getSlaAttribute(): ?int
     {
