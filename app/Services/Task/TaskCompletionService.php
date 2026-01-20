@@ -15,7 +15,6 @@ class TaskCompletionService
         $taskHandlers = [
             Task::TASK_REVIEW_APPLICATION_RISK => 'handleReviewApplicationCompletion',
             Task::TASK_REVIEW_APPLICATION_COMPLIANCE => 'handleReviewApplicationCompletion',
-            Task::TASK_SET_FINAL_APPROVAL_STATUS => 'handleSetFinalApprovalStatusCompletion',
             Task::TASK_SET_MDR_SETTING => 'handleMdrAndAccountSettingsCompletion',
             Task::TASK_UPDATE_ACCOUNT_SETTING => 'handleMdrAndAccountSettingsCompletion',
             Task::TASK_RECHECK_MDR_SETTING => 'handleRecheckMdrSettingCompletion',
@@ -61,39 +60,6 @@ class TaskCompletionService
                 'app_task_assigned_by' => $taskService->iamUserEmail,
                 'app_task_assigned_at' => Carbon::now(),
                 'app_task_status' => Task::STATUS_PENDING,
-            ]);
-        }
-    }
-
-    /**
-     * @SuppressWarnings("PMD.UnusedPrivateMethod")
-     */
-    private function handleSetFinalApprovalStatusCompletion($data, $applicationEcontract, TaskService $taskService)
-    {
-        if ($applicationEcontract !== null) {
-            if ($applicationEcontract !== 'Y') {
-                $taskService->createApplicationTask((object) [
-                    'applications_id' => $data->applications_id,
-                    'task_id' => Task::TASK_SET_MDR_SETTING,
-                    'app_task_pic' => '',
-                    'app_task_assigned_by' => $taskService->iamUserEmail,
-                    'app_task_assigned_at' => Carbon::now(),
-                    'app_task_status' => Task::STATUS_PENDING,
-                ]);
-            }
-
-            $taskService->createApplicationTask((object) [
-                'applications_id' => $data->applications_id,
-                'task_id' => Task::TASK_UPDATE_ACCOUNT_SETTING,
-                'app_task_pic' => '',
-                'app_task_assigned_by' => $taskService->iamUserEmail,
-                'app_task_assigned_at' => Carbon::now(),
-                'app_task_status' => Task::STATUS_PENDING,
-            ]);
-
-            app(ApplicationService::class)->updateApplicationStatus((object) [
-                'applications_id' => $data->applications_id,
-                'status' => Applications::STATUS_PENDING_VERIFICATION,
             ]);
         }
     }
@@ -186,6 +152,79 @@ class TaskCompletionService
         app(ApplicationService::class)->updateApplicationStatus((object) [
             'applications_id' => $data->applications_id,
             'status' => Applications::STATUS_PROCESSING,
+        ]);
+    }
+
+    /**
+     * Set final application status to rejected
+     */
+    public function setFinalAppStatusRejected($applicationsId, $taskId, TaskService $taskService)
+    {
+        // Update application_status = "Rejected"
+        app(ApplicationService::class)->updateApplicationStatus((object) [
+            'applications_id' => $applicationsId,
+            'status' => Applications::STATUS_REJECTED,
+        ]);
+
+        // If current task_id != 11, create task 11 with "Completed" status
+        if ($taskId != Task::TASK_SET_FINAL_APPROVAL_STATUS) {
+            $taskService->createApplicationTask((object) [
+                'applications_id' => $applicationsId,
+                'task_id' => Task::TASK_SET_FINAL_APPROVAL_STATUS,
+                'app_task_pic' => '',
+                'app_task_assigned_by' => $taskService->iamUserEmail,
+                'app_task_assigned_at' => Carbon::now(),
+                'app_task_completed_at' => Carbon::now(),
+                'app_task_status' => Task::STATUS_COMPLETED,
+            ]);
+        }
+    }
+
+    /**
+     * Set final application status to approved
+     */
+    public function setFinalAppStatusApproved($applicationsId, $taskId, TaskService $taskService)
+    {
+        // Update application_status = "Pending_Verification"
+        app(ApplicationService::class)->updateApplicationStatus((object) [
+            'applications_id' => $applicationsId,
+            'status' => Applications::STATUS_PENDING_VERIFICATION,
+        ]);
+
+        // If current task_id != 11, create task 11 with "Completed" status
+        if ($taskId != Task::TASK_SET_FINAL_APPROVAL_STATUS) {
+            $taskService->createApplicationTask((object) [
+                'applications_id' => $applicationsId,
+                'task_id' => Task::TASK_SET_FINAL_APPROVAL_STATUS,
+                'app_task_pic' => '',
+                'app_task_assigned_by' => $taskService->iamUserEmail,
+                'app_task_assigned_at' => Carbon::now(),
+                'app_task_completed_at' => Carbon::now(),
+                'app_task_status' => Task::STATUS_COMPLETED,
+            ]);
+        }
+
+        // Check econtract and create tasks
+        $econtract = $this->getEcontractValue($applicationsId);
+
+        if ($econtract !== 'Y') {
+            $taskService->createApplicationTask((object) [
+                'applications_id' => $applicationsId,
+                'task_id' => Task::TASK_SET_MDR_SETTING,
+                'app_task_pic' => '',
+                'app_task_assigned_by' => $taskService->iamUserEmail,
+                'app_task_assigned_at' => Carbon::now(),
+                'app_task_status' => Task::STATUS_PENDING,
+            ]);
+        }
+
+        $taskService->createApplicationTask((object) [
+            'applications_id' => $applicationsId,
+            'task_id' => Task::TASK_UPDATE_ACCOUNT_SETTING,
+            'app_task_pic' => '',
+            'app_task_assigned_by' => $taskService->iamUserEmail,
+            'app_task_assigned_at' => Carbon::now(),
+            'app_task_status' => Task::STATUS_PENDING,
         ]);
     }
 }
