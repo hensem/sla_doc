@@ -25,7 +25,7 @@ class ChannelOfferMerchantDetails extends Model
 
     public function application()
     {
-        return $this->belongsTo(Application::class, 'applications_id', 'applications_id');
+        return $this->belongsTo(Applications::class, 'applications_id', 'applications_id');
     }
 
     /**

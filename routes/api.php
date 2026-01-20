@@ -12,6 +12,7 @@ use App\Http\Controllers\Applications\VerificationController;
 use App\Http\Controllers\BaseControllers\AuthController;
 use App\Http\Controllers\ChannelOnBoardController;
 use App\Http\Controllers\FallbackController;
+use App\Http\Controllers\ManualChannelTriggerController;
 use App\Http\Controllers\ReviewComment\ReviewCommentController;
 use App\Http\Controllers\ScreenResultController;
 use App\Http\Controllers\TaskController;
@@ -136,9 +137,13 @@ Route::middleware(['request.addRequestID'])->group(function () {
 
         // channelonboard route
         Route::prefix('channelonboard')->group(function () {
-            // 18.0 Channel OnBoard
+            // 1.0 Channel OnBoard
             Route::post('/get_bulk_application_submission', [ChannelOnBoardController::class, 'getBulkApplicationSubmission']);
             Route::post('/get_channel_application_list', [ChannelOnBoardController::class, 'getChannelApplicationList']);
+
+            // 2.0 Manual Channel Trigger (UAT Testing)
+            Route::post('/trigger_channel_submission', [ManualChannelTriggerController::class, 'triggerChannelSubmission']);
+            Route::post('/trigger_channel_response', [ManualChannelTriggerController::class, 'triggerChannelResponse']);
         });
     });
 });
