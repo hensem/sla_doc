@@ -46,20 +46,7 @@ class ChannelApplicationDetailed extends ChannelApplication
      */
     public function getSubmissionBatchAttribute()
     {
-        if (! $this->submission) {
-            return null;
-        }
-
-        $data = $this->submission->submission_app_data;
-        if (is_string($data)) {
-            $decoded = json_decode($data, true);
-
-            return is_array($decoded) ? ($decoded['batch_number'] ?? null) : null;
-        } elseif (is_array($data)) {
-            return $data['batch_number'] ?? null;
-        }
-
-        return null;
+        return $this->submission_id;
     }
 
     /**
