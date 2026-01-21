@@ -29,6 +29,7 @@ class ChannelApplicationSubmission extends Model
         'submission_date',
         'last_reply_date',
         'submission_status',
+        'eform_appid',
     ];
 
     protected $casts = [

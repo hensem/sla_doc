@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Applications;
+
+use Illuminate\Database\Eloquent\Builder;
+
+class ChannelApplicationFilterService
+{
+    public function applySingleFilters(Builder $query, array $filters): void
+    {
+        $this->applySimpleFilters($query, $filters);
+        $this->applyDateRangeFilters($query, $filters);
+    }
+
+    public function applyBulkFilters(Builder $query, array $filters): void
+    {
+        // Modify date filters to include full day ranges
+        if (! empty($filters['submission_date_from'])) {
+            $filters['submission_date_from'] .= ' 00:00:00';
+        }
+        if (! empty($filters['submission_date_to'])) {
+            $filters['submission_date_to'] .= ' 23:59:59';
+        }
+
+        // Direct fields on ChannelApplication - prefix with table name to avoid ambiguity
+        $simpleFilters = [
+            'channel' => 'channel_application.channel',
+            'country' => 'channel_application.country',
+            'application_id' => 'channel_application.eform_appid',
+        ];
+
+        foreach ($simpleFilters as $filterKey => $dbField) {
+            if (! empty($filters[$filterKey])) {
+                $query->where($dbField, $filters[$filterKey]);
+            }
+        }
+
+        // Filters on submission relationship
+        if (! empty($filters['submission_status'])) {
+            $query->whereHas('submission', function ($q) use ($filters) {
+                $q->where('submission_status', $filters['submission_status']);
+            });
+        }
+
+        if (! empty($filters['submission_date_from'])) {
+            $query->whereHas('submission', function ($q) use ($filters) {
+                $q->where('submission_date', '>=', $filters['submission_date_from']);
+            });
+        }
+
+        if (! empty($filters['submission_date_to'])) {
+            $query->whereHas('submission', function ($q) use ($filters) {
+                $q->where('submission_date', '<=', $filters['submission_date_to']);
+            });
+        }
+    }
+
+    public function applySubmissionIdFilter(Builder $query): void
+    {
+        $query->whereNotNull('channel_application.submission_id');
+    }
+
+    private function applySimpleFilters(Builder $query, array $filters): void
+    {
+        // Filter on direct fields
+        $directFilters = [
+            'channel' => 'channel_application.channel',
+            'onboard_country' => 'channel_application.country',
+            'channel_status' => 'channel_application.ob_status',
+            'merchant_id' => 'channel_application.merchantID',
+            'submission_batch' => 'channel_application.submission_id',
+        ];
+
+        foreach ($directFilters as $filterKey => $dbField) {
+            if (! empty($filters[$filterKey])) {
+                $query->where($dbField, $filters[$filterKey]);
+            }
+        }
+    }
+
+    private function applyDateRangeFilters(Builder $query, array $filters): void
+    {
+        // Handle submission_date range filter
+        if (! empty($filters['submission_date']) && is_array($filters['submission_date'])) {
+            if (! empty($filters['submission_date']['from'])) {
+                $query->whereHas('submission', function ($q) use ($filters) {
+                    $q->where('submission_date', '>=', $filters['submission_date']['from'].' 00:00:00');
+                });
+            }
+            if (! empty($filters['submission_date']['to'])) {
+                $query->whereHas('submission', function ($q) use ($filters) {
+                    $q->where('submission_date', '<=', $filters['submission_date']['to'].' 23:59:59');
+                });
+            }
+        }
+
+        // Handle onboard_date range filter
+        if (! empty($filters['onboard_date']) && is_array($filters['onboard_date'])) {
+            if (! empty($filters['onboard_date']['from'])) {
+                $query->where('channel_application.import_date', '>=', $filters['onboard_date']['from'].' 00:00:00');
+            }
+            if (! empty($filters['onboard_date']['to'])) {
+                $query->where('channel_application.import_date', '<=', $filters['onboard_date']['to'].' 23:59:59');
+            }
+        }
+    }
+}
