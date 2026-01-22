@@ -33,7 +33,7 @@ class ApplicationService
             $activeRoleId = $filterRoleId ?? $getUserRole;
 
             $applicationStatusFilter = $filters['application_status'] ?? null;
-            $isCompleteFilter = (isset($applicationStatusFilter) && (is_array($applicationStatusFilter) ? array_intersect($applicationStatusFilter, ['Complete', 'Processing', 'Rejected']) : in_array($applicationStatusFilter, ['Complete', 'Processing', 'Rejected']))) || isset($filters['complete_date']);
+            $isCompleteFilter = (isset($applicationStatusFilter) && (is_array($applicationStatusFilter) ? array_intersect($applicationStatusFilter, ['Complete', 'Rejected']) : in_array($applicationStatusFilter, ['Complete', 'Rejected']))) || isset($filters['complete_date']);
 
             $appList = Applications::query()
                 ->with([

@@ -48,7 +48,7 @@ class UsersTaskRoleService
 
             $userRoleIdArr = collect(auth()->user()->roleUserList)->pluck('role_id');
 
-            return TaskRole::where('user_role_id', $userRoleIdArr)->value('task_role_id');
+            return $userRoleIdArr->isNotEmpty() ? TaskRole::where('user_role_id', $userRoleIdArr)->value('task_role_id') : null;
 
         } catch (Exception $e) {
 

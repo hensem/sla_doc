@@ -289,7 +289,7 @@ class TaskService
         // Wrap multi-step operations in database transaction with pessimistic locking
         return DB::transaction(function () use ($applicationsId, $approvalStatus) {
             // Verify application exists and lock for update
-            $application = Applications::where('applications_id', $applicationsId)->lockForUpdate()->first();
+            $application = Applications::where('applications_id', $applicationsId)->where('application_status', Applications::STATUS_PENDING_APPROVAL)->lockForUpdate()->first();
             if (! $application) {
                 throw new HttpResponseException(response()->toAdmin(['message' => 'Application not found'], 'Not Found', 404));
             }
