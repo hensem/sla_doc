@@ -26,6 +26,13 @@ class ApplicationController extends ApplicationBaseController
 
             $getUserRole = $this->usersTaskRoleService->getUserRole();
 
+            if (! $getUserRole) {
+                return response()->json([
+                    'code' => 403,
+                    'message' => 'User role not found.',
+                ], 403);
+            }
+
             $getApplicationList = $this->applicationService->getApplicationList($request, $getUserRole);
 
             return response()->json($getApplicationList);

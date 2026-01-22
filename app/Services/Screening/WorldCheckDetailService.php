@@ -16,6 +16,8 @@ class WorldCheckDetailService
             ->orderByRaw("FIELD(matched_strength, 'EXACT', 'STRONG', 'MEDIUM')")
             ->get();
 
+        $pepTemplateUrl = 'https://worldcheck.refinitiv.com/#/accelus/fsp/%7B%22location%22%3A%22%3Flocale%3Den-GB%23%2Ffsp%2Fcase%2F<case_system_id>%2Fview%2Fworldcheck%2F%257B%2522from%2522%253A%2522parent-case-manager%2522%257D%22%7D';
+
         $structuredProfiles = [];
 
         foreach ($pepInfoRecords as $pepRecord) {
@@ -23,6 +25,12 @@ class WorldCheckDetailService
             if ($profile === null) {
                 continue; // Skip invalid or empty JSON data
             }
+
+            $caseSystemId = null;
+            if (! empty($pepRecord->case_id)) {
+                [$caseSystemId] = explode(':', $pepRecord->case_id);
+            }
+            $worldcheckUrl = $caseSystemId ? str_replace('<case_system_id>', $caseSystemId, $pepTemplateUrl) : 'https://worldcheck.refinitiv.com';
 
             // Process profile data through smaller methods
             $birthInfo = $this->processBirthInfo($profile);
@@ -34,11 +42,18 @@ class WorldCheckDetailService
             $pepRoles = $this->processPepRoles($profile);
             $biography = $this->processBiographyDetails($profile);
 
-            $structuredProfiles[] = $this->buildProfileData(
-                $profile, $birthInfo, $countryLocations,
-                $identityDocuments, $linkedCompanies, $linkedIndividuals,
-                $keywords, $pepRoles, $biography
-            );
+            $data = [
+                'profile' => $profile,
+                'birthInfo' => $birthInfo,
+                'countryLocations' => $countryLocations,
+                'identityDocuments' => $identityDocuments,
+                'linkedCompanies' => $linkedCompanies,
+                'linkedIndividuals' => $linkedIndividuals,
+                'keywords' => $keywords,
+                'pepRoles' => $pepRoles,
+                'biography' => $biography,
+            ];
+            $structuredProfiles[] = $this->buildProfileData($data, $worldcheckUrl);
         }
 
         return $structuredProfiles;
@@ -211,10 +226,17 @@ class WorldCheckDetailService
         return is_object($detail) ? $detail : null;
     }
 
-    private function buildProfileData(
-        $profile, $birthInfo, $countryLocations, $identityDocuments,
-        $linkedCompanies, $linkedIndividuals, $keywords, $pepRoles, $biography
-    ): array {
+    private function buildProfileData(array $data, $worldcheckUrl): array
+    {
+        $profile = $data['profile'];
+        $birthInfo = $data['birthInfo'];
+        $countryLocations = $data['countryLocations'];
+        $identityDocuments = $data['identityDocuments'];
+        $linkedCompanies = $data['linkedCompanies'];
+        $linkedIndividuals = $data['linkedIndividuals'];
+        $keywords = $data['keywords'];
+        $pepRoles = $data['pepRoles'];
+        $biography = $data['biography'];
 
         [$birthday, $birthRegion] = $birthInfo;
         [$keywordsArr, $sicSources, $pepSubs] = $keywords;
@@ -280,6 +302,7 @@ class WorldCheckDetailService
                     'url' => $link->uri ?? '',
                 ];
             }, $profile->reference->weblinks ?? []),
+            'worldcheck_link' => $worldcheckUrl,
         ];
     }
 
