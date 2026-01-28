@@ -42,7 +42,7 @@ class VerificationService
                     'plan_id' => $planInfo->plan_id,
                     'plan_name' => $planInfo->plan->plan_name,
                     'plan_infos_id' => $planInfo->plan_infos_id,
-                    'settlement_period' => $planInfo->plan->settlement_period ?? 'Default',
+                    'settlement_period' => $planInfo->settlement_period ?? 'Default',
                     'channels' => [],
                 ];
 
@@ -315,8 +315,8 @@ class VerificationService
                 // Fallback to comma-separated values
                 $terminalVendors = array_filter(
                     array_map('trim', explode(',', $mraSetting->selected_values)),
-                    function ($v) {
-                        return $v !== '';
+                    function ($value) {
+                        return $value !== '';
                     }
                 );
             }

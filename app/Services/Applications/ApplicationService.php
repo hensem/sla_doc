@@ -33,7 +33,7 @@ class ApplicationService
             $activeRoleId = $filterRoleId ?? $getUserRole;
 
             $applicationStatusFilter = $filters['application_status'] ?? null;
-            $isCompleteFilter = (isset($applicationStatusFilter) && (is_array($applicationStatusFilter) ? array_intersect($applicationStatusFilter, ['Complete', 'Rejected']) : in_array($applicationStatusFilter, ['Complete', 'Rejected']))) || isset($filters['complete_date']);
+            $isCompleteFilter = (isset($applicationStatusFilter) && (is_array($applicationStatusFilter) ? array_intersect($applicationStatusFilter, ['Processing', 'Complete', 'Rejected']) : in_array($applicationStatusFilter, ['Processing', 'Complete', 'Rejected']))) || isset($filters['complete_date']);
 
             $appList = Applications::query()
                 ->with([
@@ -333,6 +333,7 @@ class ApplicationService
                 'preferred_merchant_id' => $this->generateMerchantId($appDetails),
                 'sales_pic' => $appDetails->sales_pic,
                 'region' => $appDetails->region,
+                'sign_up_as' => $appDetails->sign_up_as,
                 'task' => [
                     'task_id' => optional($appDetails->task)->task_id,
                     'app_task_pic' => optional($appDetails->applicationTask)->app_task_pic,
