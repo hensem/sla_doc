@@ -32,6 +32,14 @@ class ChannelOnBoardService
         $this->filter = $filter;
     }
 
+    /**
+     * Retrieves bulk application submission data.
+     *
+     * @param  Request  $request  The HTTP request containing filters and pagination.
+     * @return array The formatted response with data and pagination.
+     *
+     * @throws \Exception If an error occurs during retrieval.
+     */
     public function getBulkApplicationSubmission(Request $request): array
     {
         try {
@@ -100,14 +108,23 @@ class ChannelOnBoardService
 
     private function applyBulkSortingFromRequest(Builder $query, Request $request): void
     {
-        $allowedSortFields = ['submission_date', 'submission_batch', 'last_reply_date', 'submission_status', 'channel'];
-        $orderList = $request->input('order', []);
+        $this->applySorting($query, $request->input('order', []));
+    }
+
+    private function applySorting(Builder $query, array $orderList): void
+    {
+        // Added 'parent_mid' to enable sorting by applications.parent field (requires LEFT JOIN with applications table)
+        // Added 'onboard_date' to enable sorting by channel_application.import_date field
+        // Added 'company_type' to enable sorting by sys_company_types.company_types_title field (requires LEFT JOIN with sys_company_types table)
+        $allowedSortFields = ['submission_date', 'submission_batch', 'last_reply_date', 'submission_status', 'channel', 'onboard_country', 'total_application', 'total_reply', 'sla', 'submission_id', 'application_id', 'merchant_id', 'channel_status', 'parent_mid', 'onboard_date', 'company_type'];
         $hasSort = false;
 
         if (! empty($orderList) && is_array($orderList)) {
             foreach ($orderList as $order) {
-                if (! empty($order['by']) && ! empty($order['in']) && in_array($order['by'], $allowedSortFields)) {
-                    $this->applySortOrder($query, $order, $hasSort);
+                if ($this->isValidSortOrder($order, $allowedSortFields)) {
+                    $this->applySortOrder($query, $order);
+                    $hasSort = true;
+                    break; // Only apply first valid sort
                 }
             }
         }
@@ -117,18 +134,118 @@ class ChannelOnBoardService
         }
     }
 
-    private function applySortOrder(Builder $query, array $order, bool &$hasSort): void
+    private function isValidSortOrder(array $order, array $allowedFields): bool
+    {
+        return ! empty($order['by']) && ! empty($order['in']) && in_array($order['by'], $allowedFields);
+    }
+
+    private function hasJoinAlias(Builder $query, string $tableOrAlias): bool
+    {
+        $builder = $query->getQuery();
+
+        // Base table should be treated as present
+        if (isset($builder->from) && strcasecmp($builder->from, $tableOrAlias) === 0) {
+            return true;
+        }
+
+        foreach ($builder->joins ?? [] as $join) {
+            $joinTable = $join->table; // e.g. "applications" or "applications as app"
+            if (strcasecmp($joinTable, $tableOrAlias) === 0) {
+                return true;
+            }
+
+            // Handle "table as alias" or "table alias"
+            $parts = preg_split('/\s+as\s+|\s+/i', trim($joinTable));
+            if (count($parts) >= 2) {
+                $table = $parts[0];
+                $alias = $parts[count($parts) - 1];
+                if (strcasecmp($table, $tableOrAlias) === 0 || strcasecmp($alias, $tableOrAlias) === 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function applySortOrder(Builder $query, array $order): void
     {
         $sortBy = $order['by'];
         $direction = strtolower($order['in']) === 'desc' ? 'desc' : 'asc';
 
         if ($sortBy === 'submission_batch') {
             $query->orderBy('submission_id', $direction);
-            $hasSort = true;
-        } elseif (in_array($sortBy, ['submission_date', 'last_reply_date', 'submission_status', 'channel'])) {
-            // Use orderByRaw to handle NULL values properly - NULLs should appear last
-            $query->orderByRaw("{$sortBy} IS NULL ASC, {$sortBy} {$direction}");
-            $hasSort = true;
+        } elseif ($sortBy === 'onboard_country') {
+            $query->orderBy('country', $direction);
+        } elseif ($sortBy === 'submission_id') {
+            if ($this->hasJoinAlias($query, 'channel_application')) {
+                $query->orderBy('channel_application.ca_id', $direction);
+
+                return;
+            }
+            // bulk fallback - sort by submission_id directly
+            $query->orderBy('submission_id', $direction);
+        } elseif ($sortBy === 'application_id') {
+            if ($this->hasJoinAlias($query, 'channel_application')) {
+                $query->orderBy('channel_application.eform_appid', $direction);
+            }
+            // no fallback - skip sorting if join not available
+        } elseif ($sortBy === 'merchant_id') {
+            if ($this->hasJoinAlias($query, 'channel_application')) {
+                $query->orderBy('channel_application.merchantID', $direction);
+            }
+            // no fallback - skip sorting if join not available
+        } elseif ($sortBy === 'channel_status') {
+            if ($this->hasJoinAlias($query, 'channel_application')) {
+                $query->orderBy('channel_application.ob_status', $direction);
+            }
+            // no fallback - skip sorting if join not available
+        } elseif ($sortBy === 'parent_mid') {
+            if ($this->hasJoinAlias($query, 'applications')) {
+                // parent_mid sorting: Sorts by applications.parent field
+                // This requires a LEFT JOIN with appplicationQuery)
+                // The parent_mid accessor in ChannelApplicationDetailed model returns applications.parent
+                // Join condition: channel_application.merchantID = applications.merchantID
+                $query->orderBy('applications.parent', $direction);
+            }
+            // no fallback - skip sorting if join not available
+        } elseif ($sortBy === 'onboard_date') {
+            if ($this->hasJoinAlias($query, 'channel_application')) {
+                // onboard_date sorting: Sorts by channel_application.import_date field
+                // This corresponds to the onboard_date field in the API response
+                $query->orderBy('channel_application.import_date', $direction);
+            }
+            // no fallback - skip sorting if join not available
+        } elseif ($sortBy === 'company_type') {
+            if ($this->hasJoinAlias($query, 'applications') && $this->hasJoinAlias($query, 'sys_company_types')) {
+                // company_type sorting: Sorts by sys_company_types.company_types_title field
+                // This requires LEFT JOIN with sys_company_types table (added in buildApplicationQuery)
+                // The company_type accessor in ChannelApplicationDetailed model returns applications.companyType.company_types_title
+                // Join condition: applications.company_types_id = sys_company_types.company_types_id
+                $query->orderBy('sys_company_types.company_types_title', $direction);
+            }
+            // no fallback - skip sorting if joins not available
+        } elseif ($sortBy === 'sla') {
+            // SLA Sorting: Use MySQL DATEDIFF to calculate days between last_reply_date and submission_date
+            // For bulk endpoint: Direct access to channel_application_submission table fields
+            // For single endpoint: Fields available via LEFT JOIN with channel_application_submission
+            // DATEDIFF(last_reply_date, submission_date) calculates the same SLA value as the model accessor
+            $query->orderByRaw("DATEDIFF(last_reply_date, submission_date) {$direction}");
+        } elseif ($sortBy === 'submission_date') {
+            $query->orderBy('submission_date', $direction);
+        } elseif ($sortBy === 'last_reply_date') {
+            $query->orderBy('last_reply_date', $direction);
+        } elseif ($sortBy === 'submission_status') {
+            $query->orderBy('submission_status', $direction);
+        } elseif ($sortBy === 'channel') {
+            if ($this->hasJoinAlias($query, 'channel_application')) {
+                $query->orderBy('channel_application.channel', $direction);
+            }
+            // no fallback - skip sorting if join not available
+        } elseif ($sortBy === 'total_application') {
+            $query->orderBy('total_application', $direction);
+        } elseif ($sortBy === 'total_reply') {
+            $query->orderBy('total_reply', $direction);
         }
     }
 
@@ -150,15 +267,15 @@ class ChannelOnBoardService
             }
 
             return [
-                'submission_batch' => $item->submission_id,
-                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
-                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
-                'sla' => $sla,
-                'total_reply' => $item->total_reply,
-                'total_application' => $item->total_application,
-                'submission_status' => $item->submission_status,
-                'channel' => $item->channel,
-                'onboard_country' => $item->country,
+                'submission_batch' => $item->submission_id, // channel_application_submission.submission_id
+                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null, // channel_application_submission.submission_date
+                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null, // channel_application_submission.last_reply_date
+                'sla' => ($sla === null || $sla === 0) ? '-' : $sla, // calculated from channel_application_submission.submission_date and channel_application_submission.last_reply_date
+                'total_reply' => $item->total_reply, // channel_application_submission.total_reply
+                'total_application' => $item->total_application, // channel_application_submission.total_application
+                'submission_status' => $item->submission_status, // channel_application_submission.submission_status
+                'channel' => $item->channel, // channel_application_submission.channel
+                'onboard_country' => $item->country, // channel_application_submission.country
             ];
         });
     }
@@ -180,135 +297,74 @@ class ChannelOnBoardService
 
     public function getChannelApplicationList(Request $request): array
     {
-        return $this->getApplicationData($request, 'single');
-    }
-
-    private function getApplicationData(Request $request, string $type): array
-    {
         $query = $this->buildApplicationQuery();
 
-        if ($type === 'bulk') {
-            $this->filter->applyBulkFilters($query, $request->input('filters', []));
-        } elseif ($type === 'single') {
-            $this->filter->applySubmissionIdFilter($query);
-            $this->filter->applySingleFilters($query, $request->input('filter', []));
-        }
+        $this->filter->applySubmissionIdFilter($query);
+        $this->filter->applySingleFilters($query, $request->input('filter', []));
+        $this->applySorting($query, $request->input('order', []));
 
-        // Get all records first
-        $allItems = $query->get();
-        // The user expects all records (21) and the primary key is ca_id, not submission_id.
-        // So, we should not deduplicate by submission_id.
-        $processItems = $allItems;
+        $paginatedItems = $this->paginateQuery($query, $request);
+        $data = $this->transformSingleData($paginatedItems->items());
 
-        // Apply sorting to all items
-        $order = $request->input('order', []);
-        $this->applySortingToCollection($processItems, $order);
+        return $this->formatPaginatedResponse($paginatedItems, $data);
+    }
 
-        // Paginate the sorted items
+    private function paginateQuery(Builder $query, Request $request)
+    {
         $pagination = $request->input('pagination', []);
         $perPage = max(1, min((int) ($pagination['total_per_page'] ?? self::DEFAULT_PER_PAGE), self::MAX_PER_PAGE));
         $currentPage = $pagination['page_no'] ?? self::DEFAULT_CURRENT_PAGE;
 
-        $paginatedItems = $processItems->forPage($currentPage, $perPage);
+        return $query->paginate($perPage, ['*'], 'page', $currentPage);
+    }
 
-        $data = $type === 'bulk'
-            ? $this->transformBulkData($paginatedItems->values()->all())
-            : $this->transformSingleData($paginatedItems->values()->all());
-
-        // Calculate pagination info
-        $total = $processItems->count();
-        $lastPage = (int) ceil($total / $perPage);
-
+    private function formatPaginatedResponse($paginatedItems, $data): array
+    {
         return [
             'data' => $data,
             'pagination' => [
-                'total' => $total,
-                'per_page' => $perPage,
-                'current_page' => $currentPage,
-                'last_page' => $lastPage,
-                'from' => $paginatedItems->isNotEmpty() ? (($currentPage - 1) * $perPage) + 1 : null,
-                'to' => $paginatedItems->isNotEmpty() ? (($currentPage - 1) * $perPage) + $paginatedItems->count() : null,
+                'total' => $paginatedItems->total(),
+                'per_page' => $paginatedItems->perPage(),
+                'current_page' => $paginatedItems->currentPage(),
+                'last_page' => $paginatedItems->lastPage(),
+                'from' => $paginatedItems->firstItem(),
+                'to' => $paginatedItems->lastItem(),
             ],
         ];
     }
 
     private function buildApplicationQuery(): Builder
     {
-        return ChannelApplicationDetailed::query()->withDetailedRelations();
-    }
-
-    private function transformBulkData(array $items): \Illuminate\Support\Collection
-    {
-        return collect($items)->map(function ($item) {
-            return [
-                'submission_id' => $item->submission_id,
-                'channel' => $item->channel,
-                'country' => $item->country,
-                'type' => $item->type,
-                'merchantID' => $item->merchantID,
-                'fpx_type' => $item->fpx_type,
-                'application_id' => $item->eform_appid,
-                'submission_status' => $item->submission_status,
-                'submission_date' => $item->submission_date ? Carbon::parse($item->submission_date)->format('Y-m-d H:i:s') : null,
-                'request_date' => $item->request_date ? Carbon::parse($item->request_date)->format('Y-m-d H:i:s') : null,
-                'last_reply_date' => $item->last_reply_date ? Carbon::parse($item->last_reply_date)->format('Y-m-d H:i:s') : null,
-                'submission_batch' => $item->submission_batch,
-                'channel_status' => $item->ob_status,
-                'parent_mid' => $item->parent_mid,
-                'onboard_date' => $item->import_date ? Carbon::parse($item->import_date)->format('Y-m-d H:i:s') : null,
-                'onboard_country' => $item->country,
-                'company_type' => $item->company_type,
-                'updated_at' => $item->updated_at ? Carbon::parse($item->updated_at)->format('Y-m-d H:i:s') : null,
-            ];
-        });
-    }
-
-    private function applySortingToCollection(\Illuminate\Support\Collection $collection, array $order): void
-    {
-        if (empty($order) || ! is_array($order)) {
-            // Default sort by submission_date desc
-            $sorted = $collection->sortByDesc(function ($item) {
-                return $item->submission_date ? $item->submission_date->timestamp : 0;
-            });
-            $collection->splice(0, $collection->count(), $sorted->values());
-
-            return;
-        }
-
-        $orderItem = $order[0]; // Only use first sort order
-        $sortBy = $orderItem['by'] ?? 'submission_date';
-        $isAsc = strtolower($orderItem['in'] ?? 'desc') === 'asc';
-
-        $sortFunctions = [
-            'submission_batch' => fn ($item) => (int) ($item->submission_id ?? 0),
-            'submission_date' => fn ($item) => $item->submission_date ? $item->submission_date->timestamp : 0,
-        ];
-
-        if (isset($sortFunctions[$sortBy])) {
-            $sorted = $isAsc
-                ? $collection->sortBy($sortFunctions[$sortBy])
-                : $collection->sortByDesc($sortFunctions[$sortBy]);
-            $collection->splice(0, $collection->count(), $sorted->values());
-        }
+        return ChannelApplicationDetailed::query()->withDetailedRelations()
+            ->leftJoin('channel_application_submission', 'channel_application.submission_id', '=', 'channel_application_submission.submission_id')
+            // LEFT JOIN with applications table to enable sorting by parent_mid (applications.parent field)
+            // Required for parent_mid sorting functionality in getChannelApplicationList endpoint
+            ->leftJoin('applications', 'channel_application.merchantID', '=', 'applications.merchantID')
+            // LEFT JOIN with sys_company_types table to enable sorting by company_type (sys_company_types.company_types_title field)
+            // Required for company_type sorting functionality in getChannelApplicationList endpoint
+            ->leftJoin('sys_company_types', 'applications.company_types_id', '=', 'sys_company_types.company_types_id')
+            ->select('channel_application.*');
     }
 
     private function transformSingleData(array $items): \Illuminate\Support\Collection
     {
         return collect($items)->map(function ($item) {
+            $sla = $item->sla;
+
             return [
-                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
-                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
-                'sla' => $item->sla,
-                'submission_batch' => $item->submission_id,
-                'application_id' => $item->eform_appid,
-                'channel_status' => $item->ob_status,
-                'parent_mid' => $item->parent_mid,
-                'merchant_id' => $item->merchantID,
-                'channel' => $item->channel,
-                'onboard_id' => null,
-                'onboard_date' => $item->import_date ? $item->import_date->format('Y-m-d H:i:s') : null,
-                'onboard_country' => $item->country,
-                'company_type' => $item->company_type,
+                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null, // channel_application_submission.submission_date (via join)
+                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null, // channel_application_submission.last_reply_date (via join)
+                'sla' => ($sla === null || $sla === 0) ? '-' : $sla, // calculated from channel_application_submission.submission_date and channel_application_submission.last_reply_date (via model accessor)
+                'submission_batch' => $item->submission_id, // channel_application.submission_id
+                'application_id' => $item->eform_appid, // channel_application.eform_appid
+                'channel_status' => $item->ob_status, // channel_application.ob_status
+                'parent_mid' => $item->parent_mid, // applications.parent (via relationship)
+                'merchant_id' => $item->merchantID, // channel_application.merchantID
+                'channel' => $item->channel, // channel_application.channel
+                'onboard_id' => null, // hardcoded null
+                'onboard_date' => $item->import_date ? $item->import_date->format('Y-m-d H:i:s') : null, // channel_application.import_date
+                'onboard_country' => $item->country, // channel_application.country
+                'company_type' => $item->company_type, // company_types.company_types_title (via relationship)
             ];
         });
     }

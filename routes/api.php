@@ -139,8 +139,10 @@ Route::middleware(['request.addRequestID'])->group(function () {
         // channelonboard route
         Route::prefix('channelonboard')->group(function () {
             // 1.0 Channel OnBoard
-            Route::post('/get_bulk_application_submission', [ChannelOnBoardController::class, 'getBulkApplicationSubmission']);
-            Route::post('/get_channel_application_list', [ChannelOnBoardController::class, 'getChannelApplicationList']);
+            Route::middleware(['throttle:60,1'])->group(function () {
+                Route::post('/get_bulk_application_submission', [ChannelOnBoardController::class, 'getBulkApplicationSubmission']);
+                Route::post('/get_channel_application_list', [ChannelOnBoardController::class, 'getChannelApplicationList']);
+            });
 
             // 2.0 Manual Channel Trigger (UAT Testing)
             Route::post('/trigger_channel_submission', [ManualChannelTriggerController::class, 'triggerChannelSubmission']);
