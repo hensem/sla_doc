@@ -59,12 +59,25 @@ class ApplicationBaseController extends Controller
 
     protected function logRequest(Request $request, string $message = 'Request Received')
     {
-        LogService::info($message, ['payload' => $request->all()]);
+        $user = $request->user();
+        $userInfo = $user ? ['id' => $user->id] : null;
+
+        LogService::info($message, [
+            'user' => $userInfo,
+            'ip_address' => $request->ip(),
+            'payload' => $request->all(),
+        ]);
     }
 
     protected function logResponse(string $message, array $data = [])
     {
-        LogService::info($message, ['response' => $data]);
+        $user = auth()->user();
+        $userInfo = $user ? ['id' => $user->id] : null;
+
+        LogService::info($message, [
+            'user' => $userInfo,
+            'response' => $data,
+        ]);
     }
 
     protected function logError(Request $request, string $message, array $context = [])

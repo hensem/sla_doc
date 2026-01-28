@@ -3,15 +3,23 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
-use App\Http\Requests\Applications\ChannelOnBoard;
+use App\Http\Requests\Applications\ChannelOnBoardRequest;
 use Exception;
 
 class ChannelOnBoardController extends ApplicationBaseController
 {
-    public function getBulkApplicationSubmission(ChannelOnBoard $request)
+    /**
+     * Retrieves bulk application submission data.
+     *
+     * @param  ChannelOnBoardRequest  $request  The request containing parameters for bulk submission.
+     * @return \Illuminate\Http\JsonResponse JSON response with the bulk submission data.
+     */
+    public function getBulkApplicationSubmission(ChannelOnBoardRequest $request)
     {
+        $this->logRequest($request, 'Bulk application submission request.');
         try {
             $data = $this->channelOnBoardSvc->getBulkApplicationSubmission($request);
+            $this->logResponse('Bulk application submission response.', $data);
 
             return response()->json($data);
         } catch (Exception $e) {
@@ -29,10 +37,18 @@ class ChannelOnBoardController extends ApplicationBaseController
         }
     }
 
-    public function getChannelApplicationList(ChannelOnBoard $request)
+    /**
+     * Retrieves channel application list data.
+     *
+     * @param  ChannelOnBoardRequest  $request  The request containing parameters for application list.
+     * @return \Illuminate\Http\JsonResponse JSON response with the application list data.
+     */
+    public function getChannelApplicationList(ChannelOnBoardRequest $request)
     {
+        $this->logRequest($request, 'Channel application list request.');
         try {
             $data = $this->channelOnBoardSvc->getChannelApplicationList($request);
+            $this->logResponse('Channel application list response.', $data);
 
             return response()->json($data);
         } catch (Exception $e) {
