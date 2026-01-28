@@ -86,7 +86,7 @@ class PlanChannelService
         $channelData['misc_fee'] = $this->buildMiscFeeData($channelInfo->misc_fee);
 
         // Add trace data if application is provided
-        $channelData['trace'] = $application ? $this->buildTraceData($application->applications_id, $application->merchantID, $application, $channelInfo->channel) : [];
+        $channelData['trace'] = $application ? $this->buildTraceData($application->applications_id, $application->merchantID ?? '', $application, $channelInfo->channel) : [];
 
         return $channelData;
     }
@@ -176,8 +176,10 @@ class PlanChannelService
     {
         // Get trace record for this channel (assuming one record per channel)
         $traceRecord = OnboardingWorkerTrace::where('AppID', $applicationsID)
-            ->where('merchantID', $merchantID)
             ->where('Channel', $channel)
+            ->when(! empty($merchantID), function ($query) use ($merchantID) {
+                $query->where('merchantID', $merchantID);
+            })
             ->first();
 
         if (! $traceRecord) {
