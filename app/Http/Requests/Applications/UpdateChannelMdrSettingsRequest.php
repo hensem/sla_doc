@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests\Applications;
 
+use App\Services\LogService;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
 /**
  * @SuppressWarnings(PHPMD.ExcessiveParameterList)
@@ -13,6 +16,17 @@ class UpdateChannelMdrSettingsRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Handle failed validation
+     */
+    protected function failedValidation(Validator $validator)
+    {
+        LogService::warning('UpdateChannelMdrSettingsRequest validation error', ['request_class' => static::class, 'request' => $this->all(), 'errors' => $validator->errors()]);
+        throw new HttpResponseException(
+            response()->toAdmin(['errors' => $validator->errors()], 'Fail Validation.', 422)
+        );
     }
 
     public function rules(): array
@@ -27,7 +41,7 @@ class UpdateChannelMdrSettingsRequest extends FormRequest
             'plans.*.channels.*.channel' => 'required|string',
             'plans.*.channels.*.rate' => 'required|numeric|min:0|max:100',
             'plans.*.channels.*.cost' => 'required|numeric|min:0',
-            'plans.*.channels.*.onflexi' => 'required|string|in:Y,N,D',
+            'plans.*.channels.*.onflexi' => 'required|string|in:D,Y,N,L',
             'plans.*.channels.*.fee_option' => 'required|string',
             'plans.*.channels.*.mdr_charge_type' => 'required|integer',
             'plans.*.channels.*.cap_limit' => 'required|string',
@@ -61,7 +75,7 @@ class UpdateChannelMdrSettingsRequest extends FormRequest
             'plans.*.channels.*.cost.numeric' => 'Cost must be a number.',
             'plans.*.channels.*.cost.min' => 'Cost must be at least 0.',
             'plans.*.channels.*.onflexi.required' => 'Onflexi is required.',
-            'plans.*.channels.*.onflexi.in' => 'Onflexi must be Y, N, or D.',
+            'plans.*.channels.*.onflexi.in' => 'Onflexi must be D, Y, N, or L.',
             'plans.*.channels.*.fee_option.required' => 'Fee option is required.',
             'plans.*.channels.*.mdr_charge_type.required' => 'MDR charge type is required.',
             'plans.*.channels.*.cap_limit.required' => 'Cap limit is required.',
