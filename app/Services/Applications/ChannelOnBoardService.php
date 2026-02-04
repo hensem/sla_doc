@@ -229,11 +229,10 @@ class ChannelOnBoardService
             }
             // no fallback - skip sorting if joins not available
         } elseif ($sortBy === 'sla') {
-            // SLA Sorting: Use MySQL DATEDIFF to calculate days between last_reply_date and submission_date
-            // For bulk endpoint: Direct access to channel_application_submission table fields
-            // For single endpoint: Fields available via LEFT JOIN with channel_application_submission
-            // DATEDIFF(last_reply_date, submission_date) calculates the same SLA value as the model accessor
-            $query->orderByRaw("DATEDIFF(last_reply_date, submission_date) {$direction}");
+            // SLA Sorting: Use MySQL CASE to handle null last_reply_date
+            // When last_reply_date is null, use CURDATE() instead
+            // DATEDIFF calculates the same SLA value as the model accessor
+            $query->orderByRaw("DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) {$direction}");
         } elseif ($sortBy === 'submission_date') {
             $query->orderBy('submission_date', $direction);
         } elseif ($sortBy === 'last_reply_date') {
