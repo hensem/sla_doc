@@ -1,0 +1,7 @@
+=======================================================================================
+This is a test email. In production, email will be sent to <%real_email%>
+
+Look for "FIXME: Comment this when move to Production", and comment the codes below it.
+
+To add more test email, edit file storage/email_template/channel_emails_for_testing.php
+=======================================================================================

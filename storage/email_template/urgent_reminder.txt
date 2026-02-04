@@ -1,0 +1,7 @@
+The SLA for Submission Batch <%submission_id%> is <%sla%> day(s).
+
+This is an automated urgent reminder email.
+Please take necessary action to address this submission batch.
+
+Best regards,
+Fiuu

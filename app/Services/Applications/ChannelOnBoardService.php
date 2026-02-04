@@ -6,6 +6,7 @@ namespace App\Services\Applications;
 
 use App\Models\EForm\ChannelApplicationDetailed;
 use App\Models\EForm\ChannelApplicationSubmission;
+use App\Services\Applications\EmailService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -26,10 +27,12 @@ class ChannelOnBoardService
     const MAX_PER_PAGE = 100;
 
     private ChannelApplicationFilterService $filter;
+    private EmailService $emailService;
 
-    public function __construct(ChannelApplicationFilterService $filter)
+    public function __construct(ChannelApplicationFilterService $filter, EmailService $emailService)
     {
         $this->filter = $filter;
+        $this->emailService = $emailService;
     }
 
     /**
@@ -367,5 +370,91 @@ class ChannelOnBoardService
                 'company_type' => $item->company_type, // company_types.company_types_title (via relationship)
             ];
         });
+    }
+
+    /**
+     * Send urgent reminder email for a submission batch
+     *
+     * @param  string  $submission_batch  The submission batch identifier.
+     * @return array The response with success or error message.
+     *
+     * @throws \Exception If an error occurs during processing.
+     */
+    public function sendUrgentReminder(string $submission_batch): array
+    {
+        try {
+            $submissionBatch = $submission_batch;
+            
+            if (!$submissionBatch) {
+                return [
+                    'code' => 400,
+                    'message' => 'submission_batch parameter is required',
+                ];
+            }
+
+            // Fetch the record from channel_application_submission
+            $submission = ChannelApplicationSubmission::where('submission_id', $submissionBatch)->first();
+            
+            if (!$submission) {
+                return [
+                    'code' => 404,
+                    'message' => 'No application found',
+                ];
+            }
+
+            // Check if total_application is 0
+            if ($submission->total_application == 0) {
+                return [
+                    'code' => 200,
+                    'message' => 'No application found',
+                ];
+            }
+
+            // Calculate SLA
+            $sla = $this->calculateSla($submission);
+
+            // Send email
+            $emailResult = $this->emailService->sendUrgentReminderEmail($submissionBatch, $sla, $submission->channel);
+
+            if ($emailResult['success']) {
+                return [
+                    'code' => 200,
+                    'message' => $emailResult['message'],
+                    'submission_batch' => $submissionBatch,
+                    'sla' => $sla,
+                    'channel' => $submission->channel,
+                    'recipients' => $emailResult['recipients']
+                ];
+            } else {
+                return [
+                    'code' => 400,
+                    'message' => $emailResult['message'],
+                ];
+            }
+        } catch (\Exception $e) {
+            \Log::error('Error in sendUrgentReminder', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'submission_batch' => $submission_batch,
+            ]);
+            throw $e;
+        }
+    }
+
+    /**
+     * Calculate SLA value in days
+     *
+     * @param ChannelApplicationSubmission $submission The submission record
+     * @return int The SLA value in days
+     */
+    private function calculateSla(ChannelApplicationSubmission $submission): int
+    {
+        if ($submission->last_reply_date) {
+            // If last_reply_date is not null, calculate difference between last_reply_date and submission_date
+            return (int) floor($submission->submission_date->diffInDays($submission->last_reply_date, false));
+        } else {
+            // If last_reply_date is null, calculate difference between today and submission_date
+            return (int) floor($submission->submission_date->diffInDays(Carbon::now(), false));
+        }
     }
 }

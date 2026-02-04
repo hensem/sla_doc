@@ -65,4 +65,34 @@ class ChannelOnBoardController extends ApplicationBaseController
             ], 500);
         }
     }
+
+    /**
+     * Send urgent reminder email for a submission batch.
+     *
+     * @param  \Illuminate\Http\Request  $request  The HTTP request instance.
+     * @param  string  $submission_batch  The submission batch identifier.
+     * @return \Illuminate\Http\JsonResponse JSON response with the result.
+     */
+    public function sendUrgentReminder(\Illuminate\Http\Request $request, string $submission_batch)
+    {
+        $this->logRequest($request, 'Send urgent reminder request.');
+        try {
+            $data = $this->channelOnBoardSvc->sendUrgentReminder($submission_batch);
+            $this->logResponse('Send urgent reminder response.', $data);
+
+            return response()->json($data, $data['code']);
+        } catch (Exception $e) {
+            $this->logError($request, 'Error sending urgent reminder', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return response()->json([
+                'code' => 500,
+                'message' => 'An error occurred while sending urgent reminder.',
+            ], 500);
+        }
+    }
 }
