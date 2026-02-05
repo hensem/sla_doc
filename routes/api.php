@@ -11,6 +11,7 @@ use App\Http\Controllers\Applications\StoreController;
 use App\Http\Controllers\Applications\VerificationController;
 use App\Http\Controllers\BaseControllers\AuthController;
 use App\Http\Controllers\ChannelOnBoardController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FallbackController;
 use App\Http\Controllers\ManualChannelTriggerController;
 use App\Http\Controllers\ReviewComment\ReviewCommentController;
@@ -149,6 +150,9 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::post('/trigger_channel_submission', [ManualChannelTriggerController::class, 'triggerChannelSubmission']);
             Route::post('/trigger_channel_response', [ManualChannelTriggerController::class, 'triggerChannelResponse']);
         });
+
+        // dashboard route
+        Route::post('/dashboard_summary', [DashboardController::class, 'dashboardSummary']);
     });
 });
 

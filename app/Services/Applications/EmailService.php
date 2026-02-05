@@ -2,6 +2,8 @@
 
 namespace App\Services\Applications;
 
+use App\Models\EForm\Channel;
+use App\Models\EForm\ChannelPic;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Mail;
@@ -20,26 +22,39 @@ class EmailService
     public function sendUrgentReminderEmail(string $submissionId, int $sla, string $channel): array
     {
         try {
-            // Load channel emails configuration
-            $channelEmailsPath = storage_path('email_template/channel_emails.php');
-            if (!file_exists($channelEmailsPath)) {
-                return [
-                    'success' => false,
-                    'message' => 'Channel emails configuration not found'
-                ];
+            // Get channel emails from database using code column
+            $channelRecord = Channel::where('code', $channel)->first();
+            
+            if (!$channelRecord) {
+                // Fallback to file-based approach
+                $channelEmailsPath = storage_path('email_template/channel_emails.php');
+                if (!file_exists($channelEmailsPath)) {
+                    return [
+                        'success' => false,
+                        'message' => 'Channel not found in database and no file configuration available'
+                    ];
+                }
+                
+                $channelEmails = include $channelEmailsPath;
+                
+                if (!isset($channelEmails[$channel])) {
+                    return [
+                        'success' => false,
+                        'message' => "Channel '{$channel}' not found in email configuration"
+                    ];
+                }
+                
+                $originalEmails = $channelEmails[$channel];
+            } else {
+                $originalEmails = $channelRecord->channelPics()->pluck('email')->toArray();
+                
+                if (empty($originalEmails)) {
+                    return [
+                        'success' => false,
+                        'message' => "No email addresses found for channel '{$channel}'"
+                    ];
+                }
             }
-            
-            $channelEmails = include $channelEmailsPath;
-            
-            // Check if channel exists in configuration
-            if (!isset($channelEmails[$channel])) {
-                return [
-                    'success' => false,
-                    'message' => "Channel '{$channel}' not found in email configuration"
-                ];
-            }
-            
-            $originalEmails = $channelEmails[$channel];
             
             // FIXME: Comment this when move to Production
             // (1) Replace emails with testing emails
