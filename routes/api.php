@@ -11,6 +11,7 @@ use App\Http\Controllers\Applications\StoreController;
 use App\Http\Controllers\Applications\VerificationController;
 use App\Http\Controllers\BaseControllers\AuthController;
 use App\Http\Controllers\ChannelOnBoardController;
+use App\Http\Controllers\ChannelSlaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FallbackController;
 use App\Http\Controllers\ManualChannelTriggerController;
@@ -149,6 +150,11 @@ Route::middleware(['request.addRequestID'])->group(function () {
             // 2.0 Manual Channel Trigger (UAT Testing)
             Route::post('/trigger_channel_submission', [ManualChannelTriggerController::class, 'triggerChannelSubmission']);
             Route::post('/trigger_channel_response', [ManualChannelTriggerController::class, 'triggerChannelResponse']);
+
+            // 3.0 Channel SLA Management
+            Route::get('/get_channels', [ChannelSlaController::class, 'getChannels']);
+            Route::post('/update_channel_sla', [ChannelSlaController::class, 'update']);
+            Route::post('/get_channel_sla', [ChannelSlaController::class, 'show']);
         });
 
         // dashboard route

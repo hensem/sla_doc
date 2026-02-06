@@ -14,15 +14,27 @@ class ChannelSlaController extends ApplicationBaseController
      * Get channel SLA configuration
      *
      * @param Request $request
-     * @param string $channel
      * @return JsonResponse
      */
-    public function show(Request $request, string $channel): JsonResponse
+    public function show(Request $request): JsonResponse
     {
         $this->logRequest($request, 'Get channel SLA configuration request.');
         
         try {
-            $channelRecord = Channel::where('code', $channel)->first();
+            // Validate channel_id or channel is present
+            if (!$request->has('channel_id') && !$request->has('channel')) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'Either channel_id or channel is required'
+                ], 400);
+            }
+
+            // Get channel record
+            if ($request->has('channel_id')) {
+                $channelRecord = Channel::where('channel_id', $request->channel_id)->first();
+            } else {
+                $channelRecord = Channel::where('code', $request->channel)->first();
+            }
             
             if (!$channelRecord) {
                 return response()->json([
@@ -41,14 +53,9 @@ class ChannelSlaController extends ApplicationBaseController
 
             // Add reminder data for each type
             foreach ($reminders as $reminder) {
-                $bodyContent = '';
-                if ($reminder->body_path && file_exists(storage_path($reminder->body_path))) {
-                    $bodyContent = file_get_contents(storage_path($reminder->body_path));
-                }
-                
                 $data[$reminder->type . '_timeline'] = $reminder->timeline_days;
                 $data[$reminder->type . '_subject'] = $reminder->subject;
-                $data[$reminder->type . '_body'] = $bodyContent;
+                $data[$reminder->type . '_body'] = str_replace('\n', "\n", $reminder->body ?? '');
             }
 
             $this->logResponse('Get channel SLA configuration response.', $data);
@@ -80,12 +87,20 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Update channel SLA configuration request.');
         
         try {
-            $request->validate([
-                'channel_id' => 'required|integer',
-                'breach' => 'required|integer'
-            ]);
+            // Validate channel_id or channel is present
+            if (!$request->has('channel_id') && !$request->has('channel')) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'Either channel_id or channel is required'
+                ], 400);
+            }
 
-            $channel = Channel::where('channel_id', $request->channel_id)->first();
+            // Get channel record
+            if ($request->has('channel_id')) {
+                $channel = Channel::where('channel_id', $request->channel_id)->first();
+            } else {
+                $channel = Channel::where('code', $request->channel)->first();
+            }
             
             if (!$channel) {
                 return response()->json([
@@ -94,12 +109,28 @@ class ChannelSlaController extends ApplicationBaseController
                 ], 404);
             }
 
+            // Check at least one update parameter is present
+            $updateFields = ['breach', 'first_timeline', 'first_subject', 'first_body', 
+                           'second_timeline', 'second_subject', 'second_body',
+                           'third_timeline', 'third_subject', 'third_body',
+                           'final_timeline', 'final_subject', 'final_body',
+                           'urgent_subject', 'urgent_body'];
+            
+            if (!$request->hasAny($updateFields)) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'At least one field to update is required'
+                ], 400);
+            }
+
             // Update channel breach days
-            $channel->breached_days = $request->breach;
-            $channel->save();
+            if ($request->has('breach')) {
+                $channel->breached_days = $request->breach;
+                $channel->save();
+            }
 
             // Update reminders
-            $reminderTypes = ['first', 'second', 'third', 'fourth', 'fifth', 'urgent'];
+            $reminderTypes = ['first', 'second', 'third', 'final', 'urgent'];
             
             foreach ($reminderTypes as $type) {
                 $timelineKey = $type . '_timeline';
@@ -107,13 +138,13 @@ class ChannelSlaController extends ApplicationBaseController
                 $bodyKey = $type . '_body';
                 
                 if ($request->has($timelineKey) || $request->has($subjectKey) || $request->has($bodyKey)) {
-                    $reminder = ChannelReminder::where('channel_id', $request->channel_id)
+                    $reminder = ChannelReminder::where('channel_id', $channel->channel_id)
                         ->where('type', $type)
                         ->first();
                     
                     if (!$reminder) {
                         $reminder = new ChannelReminder();
-                        $reminder->channel_id = $request->channel_id;
+                        $reminder->channel_id = $channel->channel_id;
                         $reminder->type = $type;
                     }
                     
@@ -126,18 +157,7 @@ class ChannelSlaController extends ApplicationBaseController
                     }
                     
                     if ($request->has($bodyKey)) {
-                        // Create body file path if not exists
-                        if (!$reminder->body_path) {
-                            $reminder->body_path = "email_template/channel_{$request->channel_id}_{$type}_body.txt";
-                        }
-                        
-                        // Update body file content
-                        $bodyPath = storage_path($reminder->body_path);
-                        $bodyDir = dirname($bodyPath);
-                        if (!is_dir($bodyDir)) {
-                            mkdir($bodyDir, 0755, true);
-                        }
-                        file_put_contents($bodyPath, $request->input($bodyKey));
+                        $reminder->body = $request->input($bodyKey);
                     }
                     
                     $reminder->save();
@@ -147,7 +167,7 @@ class ChannelSlaController extends ApplicationBaseController
             $data = [
                 'code' => 200,
                 'message' => 'Channel SLA configuration updated successfully',
-                'channel_id' => $request->channel_id
+                'channel_id' => $channel->channel_id
             ];
 
             $this->logResponse('Update channel SLA configuration response.', $data);
