@@ -68,7 +68,7 @@ class ChannelApplicationSubmission extends Model
 
     public function getSlaAttribute(): ?int
     {
-        if (!$this->submission_date) {
+        if (! $this->submission_date) {
             return null;
         }
 

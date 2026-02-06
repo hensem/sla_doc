@@ -5,27 +5,24 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Models\EForm\Channel;
 use App\Models\EForm\ChannelReminder;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ChannelSlaController extends ApplicationBaseController
 {
     /**
      * Get channel SLA configuration
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function show(Request $request): JsonResponse
     {
         $this->logRequest($request, 'Get channel SLA configuration request.');
-        
+
         try {
             // Validate channel_id or channel is present
-            if (!$request->has('channel_id') && !$request->has('channel')) {
+            if (! $request->has('channel_id') && ! $request->has('channel')) {
                 return response()->json([
                     'code' => 400,
-                    'message' => 'Either channel_id or channel is required'
+                    'message' => 'Either channel_id or channel is required',
                 ], 400);
             }
 
@@ -35,30 +32,31 @@ class ChannelSlaController extends ApplicationBaseController
             } else {
                 $channelRecord = Channel::where('code', $request->channel)->first();
             }
-            
-            if (!$channelRecord) {
+
+            if (! $channelRecord) {
                 return response()->json([
                     'code' => 404,
-                    'message' => 'Channel not found'
+                    'message' => 'Channel not found',
                 ], 404);
             }
 
             $reminders = ChannelReminder::where('channel_id', $channelRecord->channel_id)->get();
-            
+
             $data = [
                 'channel' => $channelRecord->code,
                 'channel_id' => $channelRecord->channel_id,
-                'breach' => $channelRecord->breached_days
+                'breach' => $channelRecord->breached_days,
             ];
 
             // Add reminder data for each type
             foreach ($reminders as $reminder) {
-                $data[$reminder->type . '_timeline'] = $reminder->timeline_days;
-                $data[$reminder->type . '_subject'] = $reminder->subject;
-                $data[$reminder->type . '_body'] = str_replace('\n', "\n", $reminder->body ?? '');
+                $data[$reminder->type.'_timeline'] = $reminder->timeline_days;
+                $data[$reminder->type.'_subject'] = $reminder->subject;
+                $data[$reminder->type.'_body'] = str_replace('\n', "\n", $reminder->body ?? '');
             }
 
             $this->logResponse('Get channel SLA configuration response.', $data);
+
             return response()->json($data);
 
         } catch (\Exception $e) {
@@ -78,20 +76,17 @@ class ChannelSlaController extends ApplicationBaseController
 
     /**
      * Update channel SLA configuration
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function update(Request $request): JsonResponse
     {
         $this->logRequest($request, 'Update channel SLA configuration request.');
-        
+
         try {
             // Validate channel_id or channel is present
-            if (!$request->has('channel_id') && !$request->has('channel')) {
+            if (! $request->has('channel_id') && ! $request->has('channel')) {
                 return response()->json([
                     'code' => 400,
-                    'message' => 'Either channel_id or channel is required'
+                    'message' => 'Either channel_id or channel is required',
                 ], 400);
             }
 
@@ -101,25 +96,25 @@ class ChannelSlaController extends ApplicationBaseController
             } else {
                 $channel = Channel::where('code', $request->channel)->first();
             }
-            
-            if (!$channel) {
+
+            if (! $channel) {
                 return response()->json([
                     'code' => 404,
-                    'message' => 'Channel not found'
+                    'message' => 'Channel not found',
                 ], 404);
             }
 
             // Check at least one update parameter is present
-            $updateFields = ['breach', 'first_timeline', 'first_subject', 'first_body', 
-                           'second_timeline', 'second_subject', 'second_body',
-                           'third_timeline', 'third_subject', 'third_body',
-                           'final_timeline', 'final_subject', 'final_body',
-                           'urgent_subject', 'urgent_body'];
-            
-            if (!$request->hasAny($updateFields)) {
+            $updateFields = ['breach', 'first_timeline', 'first_subject', 'first_body',
+                'second_timeline', 'second_subject', 'second_body',
+                'third_timeline', 'third_subject', 'third_body',
+                'final_timeline', 'final_subject', 'final_body',
+                'urgent_subject', 'urgent_body'];
+
+            if (! $request->hasAny($updateFields)) {
                 return response()->json([
                     'code' => 400,
-                    'message' => 'At least one field to update is required'
+                    'message' => 'At least one field to update is required',
                 ], 400);
             }
 
@@ -131,35 +126,35 @@ class ChannelSlaController extends ApplicationBaseController
 
             // Update reminders
             $reminderTypes = ['first', 'second', 'third', 'final', 'urgent'];
-            
+
             foreach ($reminderTypes as $type) {
-                $timelineKey = $type . '_timeline';
-                $subjectKey = $type . '_subject';
-                $bodyKey = $type . '_body';
-                
+                $timelineKey = $type.'_timeline';
+                $subjectKey = $type.'_subject';
+                $bodyKey = $type.'_body';
+
                 if ($request->has($timelineKey) || $request->has($subjectKey) || $request->has($bodyKey)) {
                     $reminder = ChannelReminder::where('channel_id', $channel->channel_id)
                         ->where('type', $type)
                         ->first();
-                    
-                    if (!$reminder) {
-                        $reminder = new ChannelReminder();
+
+                    if (! $reminder) {
+                        $reminder = new ChannelReminder;
                         $reminder->channel_id = $channel->channel_id;
                         $reminder->type = $type;
                     }
-                    
+
                     if ($request->has($timelineKey)) {
                         $reminder->timeline_days = $request->input($timelineKey);
                     }
-                    
+
                     if ($request->has($subjectKey)) {
                         $reminder->subject = $request->input($subjectKey);
                     }
-                    
+
                     if ($request->has($bodyKey)) {
                         $reminder->body = $request->input($bodyKey);
                     }
-                    
+
                     $reminder->save();
                 }
             }
@@ -167,10 +162,11 @@ class ChannelSlaController extends ApplicationBaseController
             $data = [
                 'code' => 200,
                 'message' => 'Channel SLA configuration updated successfully',
-                'channel_id' => $channel->channel_id
+                'channel_id' => $channel->channel_id,
             ];
 
             $this->logResponse('Update channel SLA configuration response.', $data);
+
             return response()->json($data);
 
         } catch (\Exception $e) {
@@ -190,18 +186,16 @@ class ChannelSlaController extends ApplicationBaseController
 
     /**
      * Get all channels
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function getChannels(Request $request): JsonResponse
     {
         $this->logRequest($request, 'Get all channels request.');
-        
+
         try {
             $channels = Channel::select('channel_id as id', 'code as channel')->get();
-            
+
             $this->logResponse('Get all channels response.', $channels->toArray());
+
             return response()->json($channels);
 
         } catch (\Exception $e) {

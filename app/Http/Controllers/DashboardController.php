@@ -5,25 +5,22 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Models\EForm\ChannelApplicationSubmission;
 use Carbon\Carbon;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class DashboardController extends ApplicationBaseController
 {
     /**
      * Get dashboard summary data
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function dashboardSummary(Request $request): JsonResponse
     {
         $this->logRequest($request, 'Dashboard summary request.');
-        
+
         try {
             $request->validate([
                 'start_date' => 'required|date|date_format:Y-m-d',
-                'end_date' => 'required|date|date_format:Y-m-d|after_or_equal:start_date'
+                'end_date' => 'required|date|date_format:Y-m-d|after_or_equal:start_date',
             ]);
 
             $startDate = Carbon::createFromFormat('Y-m-d', $request->start_date)->startOfDay();
@@ -70,16 +67,17 @@ class DashboardController extends ApplicationBaseController
                     'totalSubmission' => $totalSubmission,
                     'completed' => $completed,
                     'pendingResponse' => $pendingResponse,
-                    'slaBreaches' => $slaBreaches
+                    'slaBreaches' => $slaBreaches,
                 ],
                 'overallMetrics' => [
                     'breachRateAllChannels' => $breachRate,
                     'avgResponseTimeAllChannels' => $avgResponseTime,
-                    'avgResponseTimeUnit' => 'days'
-                ]
+                    'avgResponseTimeUnit' => 'days',
+                ],
             ];
 
             $this->logResponse('Dashboard summary response.', $data);
+
             return response()->json($data);
 
         } catch (\Exception $e) {

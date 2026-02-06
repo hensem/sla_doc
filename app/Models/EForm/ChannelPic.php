@@ -7,8 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 class ChannelPic extends Model
 {
     protected $connection = 'rds_eform';
+
     protected $table = 'channel_pics';
+
     protected $primaryKey = 'id';
+
     public $timestamps = false;
 
     /**

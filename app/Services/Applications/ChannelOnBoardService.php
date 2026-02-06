@@ -6,7 +6,6 @@ namespace App\Services\Applications;
 
 use App\Models\EForm\ChannelApplicationDetailed;
 use App\Models\EForm\ChannelApplicationSubmission;
-use App\Services\Applications\EmailService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -27,6 +26,7 @@ class ChannelOnBoardService
     const MAX_PER_PAGE = 100;
 
     private ChannelApplicationFilterService $filter;
+
     private EmailService $emailService;
 
     public function __construct(ChannelApplicationFilterService $filter, EmailService $emailService)
@@ -383,8 +383,8 @@ class ChannelOnBoardService
     {
         try {
             $submissionBatch = $submission_batch;
-            
-            if (!$submissionBatch) {
+
+            if (! $submissionBatch) {
                 return [
                     'code' => 400,
                     'message' => 'submission_batch parameter is required',
@@ -393,8 +393,8 @@ class ChannelOnBoardService
 
             // Fetch the record from channel_application_submission
             $submission = ChannelApplicationSubmission::where('submission_id', $submissionBatch)->first();
-            
-            if (!$submission) {
+
+            if (! $submission) {
                 return [
                     'code' => 404,
                     'message' => 'No application found',
@@ -422,7 +422,7 @@ class ChannelOnBoardService
                     'submission_batch' => $submissionBatch,
                     'sla' => $sla,
                     'channel' => $submission->channel,
-                    'recipients' => $emailResult['recipients']
+                    'recipients' => $emailResult['recipients'],
                 ];
             } else {
                 return [
@@ -443,7 +443,7 @@ class ChannelOnBoardService
     /**
      * Calculate SLA value in days
      *
-     * @param ChannelApplicationSubmission $submission The submission record
+     * @param  ChannelApplicationSubmission  $submission  The submission record
      * @return int The SLA value in days
      */
     private function calculateSla(ChannelApplicationSubmission $submission): int
