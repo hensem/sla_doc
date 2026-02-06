@@ -3,7 +3,7 @@
 namespace App\Services\Applications;
 
 use App\Models\EForm\Channel;
-use App\Models\EForm\ChannelPic;
+use App\Models\EForm\ChannelReminder;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Mail;
@@ -46,7 +46,11 @@ class EmailService
                 
                 $originalEmails = $channelEmails[$channel];
             } else {
-                $originalEmails = $channelRecord->channelPics()->pluck('email')->toArray();
+                // Use direct query since relationship isn't working properly
+                $originalEmails = \DB::connection('rds_eform')->table('channel_pics')
+                    ->where('channel_id', $channelRecord->channel_id)
+                    ->pluck('email')
+                    ->toArray();
                 
                 if (empty($originalEmails)) {
                     return [
@@ -66,8 +70,20 @@ class EmailService
                 $toEmails = $originalEmails;
             }
             
+            // Get email subject from database
+            $channelReminder = ChannelReminder::where('type', 'urgent')
+                ->where('channel_id', $channelRecord->channel_id)
+                ->first();
+            
+            Log::info('Channel reminder record used', [
+                'channel_reminder_id' => $channelReminder ? $channelReminder->id : null,
+                'channel_id' => $channelRecord->channel_id,
+                'type' => 'urgent',
+                'subject' => $channelReminder ? $channelReminder->subject : null
+            ]);
+            
             // Create email template content
-            $templateContent = $this->createEmailTemplate($submissionId, $sla);
+            $templateContent = $this->createEmailTemplate($submissionId, $sla, $channelReminder);
             
             // FIXME: Comment this when move to Production
             // (2) Prepend testing notice with real email info
@@ -78,7 +94,7 @@ class EmailService
                 $templateContent = $testingNotice . "\n\n" . $templateContent;
             }
             
-            $subject = 'Urgent Reminder';
+            $subject = $channelReminder ? $channelReminder->subject : 'Urgent Reminder';
             
             // Send email to channel-specific recipients
             Mail::raw($templateContent, function ($message) use ($toEmails, $subject) {
@@ -120,32 +136,36 @@ class EmailService
      *
      * @param string $submissionId The submission batch ID
      * @param int $sla The SLA value in days
+     * @param ChannelReminder|null $channelReminder The channel reminder record
      * @return string The email template content
      */
-    private function createEmailTemplate(string $submissionId, int $sla): string
+    private function createEmailTemplate(string $submissionId, int $sla, $channelReminder = null): string
     {
         try {
-            // Define the template path
-            $templatePath = storage_path('email_template/urgent_reminder.txt');
-            
-            // Check if template exists
-            if (!file_exists($templatePath)) {
-                Log::error('Email template not found', ['path' => $templatePath]);
-                return "Template not found at: {$templatePath}";
+            // Get template content from database or file
+            if ($channelReminder && $channelReminder->body) {
+                $templateContent = $channelReminder->body;
+            } else {
+                // Fallback to file
+                $templatePath = storage_path('email_template/urgent_reminder.txt');
+                
+                if (!file_exists($templatePath)) {
+                    Log::error('Email template not found', ['path' => $templatePath]);
+                    return "Template not found at: {$templatePath}";
+                }
+                
+                $templateContent = file_get_contents($templatePath);
             }
             
-            // Read template content
-            $templateContent = file_get_contents($templatePath);
-            
             Log::info('Template loaded successfully', [
-                'path' => $templatePath,
+                'source' => ($channelReminder && $channelReminder->body) ? 'database' : 'file',
                 'content_length' => strlen($templateContent)
             ]);
             
             // Replace variables
             $emailContent = str_replace([
-                '<%submission_id%>',
-                '<%sla%>'
+                '[submission_id]',
+                '[sla]'
             ], [
                 $submissionId,
                 $sla
