@@ -212,4 +212,38 @@ class ChannelSlaController extends ApplicationBaseController
             ], 500);
         }
     }
+
+    /**
+     * Get distinct channels from submissions
+     */
+    public function getChannel(Request $request): JsonResponse
+    {
+        $this->logRequest($request, 'Get distinct channels from submissions request.');
+
+        try {
+            $channels = \DB::connection('rds_eform')
+                ->table('channel_application_submission')
+                ->select('channel')
+                ->distinct()
+                ->orderBy('channel')
+                ->pluck('channel');
+
+            $this->logResponse('Get distinct channels response.', $channels->toArray());
+
+            return response()->json($channels);
+
+        } catch (\Exception $e) {
+            $this->logError($request, 'Error fetching distinct channels', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return response()->json([
+                'code' => 500,
+                'message' => 'An error occurred while fetching channels.',
+            ], 500);
+        }
+    }
 }
