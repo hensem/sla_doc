@@ -72,6 +72,7 @@ class ChannelApplicationFilterService
             'merchant_id' => 'channel_application.merchantID',
             'submission_batch' => 'channel_application.submission_id',
             'company_type' => 'sys_company_types.company_types_title',
+            'application_id' => 'channel_application.eform_appid',
         ];
 
         foreach ($directFilters as $filterKey => $dbField) {

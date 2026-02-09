@@ -37,7 +37,7 @@ class ChannelOnBoardRequest extends FormRequest
         $allowedFilters = [
             'submission_batch', 'submission_date', 'last_reply_date', 'submission_status',
             'channel', 'onboard_country', 'channel_status', 'merchant_id', 'onboard_date',
-            'company_type',
+            'company_type', 'application_id',
         ];
 
         $filters = $this->input('filter', []);
