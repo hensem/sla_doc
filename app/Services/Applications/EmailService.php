@@ -63,7 +63,7 @@ class EmailService
             // Get email subject and body from database
             $channelReminder = ChannelReminder::where('type', 'manual')
                 ->where('channel', $channel)
-                ->where('timeline_days', 0)
+                ->where('reminder_days', 0)
                 ->where('status', 'active')
                 ->first();
 

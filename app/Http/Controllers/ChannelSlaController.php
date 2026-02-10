@@ -52,7 +52,7 @@ class ChannelSlaController extends ApplicationBaseController
 
             // Add reminder data for each type
             foreach ($reminders as $reminder) {
-                $data[$reminder->type.'_timeline'] = $reminder->timeline_days;
+                $data[$reminder->type.'_timeline'] = $reminder->reminder_days;
                 $data[$reminder->type.'_subject'] = $reminder->subject;
                 $data[$reminder->type.'_body'] = str_replace('\n', "\n", $reminder->body ?? '');
             }
@@ -84,7 +84,7 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Update channel SLA configuration request.');
 
         try {
-            $required = ['channel', 'type', 'timeline', 'title', 'subject', 'body', 'last_modified_by'];
+            $required = ['reminder_id', 'title', 'subject', 'body', 'last_modified_by'];
             foreach ($required as $field) {
                 if (! $request->has($field)) {
                     return response()->json([
@@ -94,53 +94,33 @@ class ChannelSlaController extends ApplicationBaseController
                 }
             }
 
-            if (! in_array($request->type, ['cron', 'manual'])) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'type must be cron or manual',
-                ], 400);
-            }
-
-            $timelineDays = $request->type === 'manual' ? 0 : $request->timeline;
-
-            $existing = \DB::connection('rds_eform')
+            $reminder = \DB::connection('rds_eform')
                 ->table('channel_reminders')
-                ->where('channel', $request->channel)
-                ->where('type', $request->type)
-                ->where('timeline_days', $timelineDays)
+                ->where('reminder_id', $request->reminder_id)
                 ->first();
 
-            $data = [
-                'channel' => $request->channel,
-                'type' => $request->type,
-                'timeline_days' => $timelineDays,
-                'title' => $request->title,
-                'subject' => $request->subject,
-                'body' => $request->body,
-                'last_modified_by' => $request->last_modified_by,
-                'status' => 'active',
-                'updated_at' => now(),
-            ];
-
-            if ($existing) {
-                \DB::connection('rds_eform')
-                    ->table('channel_reminders')
-                    ->where('channel', $request->channel)
-                    ->where('type', $request->type)
-                    ->where('timeline_days', $timelineDays)
-                    ->update($data);
-                $message = 'Channel SLA configuration updated successfully';
-            } else {
-                $data['created_at'] = now();
-                \DB::connection('rds_eform')
-                    ->table('channel_reminders')
-                    ->insert($data);
-                $message = 'Channel SLA configuration created successfully';
+            if (! $reminder) {
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'Reminder not found',
+                ], 404);
             }
+
+            \DB::connection('rds_eform')
+                ->table('channel_reminders')
+                ->where('reminder_id', $request->reminder_id)
+                ->update([
+                    'title' => $request->title,
+                    'subject' => $request->subject,
+                    'body' => $request->body,
+                    'last_modified_by' => $request->last_modified_by,
+                    'status' => 'active',
+                    'updated_at' => now(),
+                ]);
 
             $response = [
                 'code' => 200,
-                'message' => $message,
+                'message' => 'Channel SLA configuration updated successfully',
             ];
 
             $this->logResponse('Update channel SLA configuration response.', $response);
@@ -206,9 +186,32 @@ class ChannelSlaController extends ApplicationBaseController
                 ->orderBy('channel')
                 ->pluck('channel');
 
-            $this->logResponse('Get distinct channels response.', $channels->toArray());
+            $result = [];
+            $couchClient = new \PHPOnCouch\CouchClient(
+                config('database.connections.cdb_master.url'),
+                'channel_settings'
+            );
 
-            return response()->json($channels);
+            foreach ($channels as $channelId) {
+                $name = $channelId;
+                try {
+                    $doc = $couchClient->getDoc($channelId);
+                    if (isset($doc->name)) {
+                        $name = $doc->name;
+                    }
+                } catch (\Exception $e) {
+                    // If channel not found in CouchDB, use channel ID as name
+                }
+
+                $result[] = [
+                    'id' => $channelId,
+                    'name' => $name,
+                ];
+            }
+
+            $this->logResponse('Get distinct channels response.', $result);
+
+            return response()->json($result);
 
         } catch (\Exception $e) {
             $this->logError($request, 'Error fetching distinct channels', [
@@ -292,18 +295,19 @@ class ChannelSlaController extends ApplicationBaseController
             }
 
             // Get reminders from MySQL channel_reminders table
-            $reminders = [];
             $reminderRecords = ChannelReminder::where('channel', $channel)
                 ->where('status', 'active')
+                ->orderByRaw("CASE WHEN type = 'manual' THEN 1 ELSE 0 END")
+                ->orderBy('reminder_days', 'asc')
                 ->get();
 
+            $reminders = [];
             foreach ($reminderRecords as $record) {
                 $reminders[] = [
+                    'reminder_id' => $record->reminder_id,
                     'type' => $record->type,
-                    'timeline_days' => $record->timeline_days,
+                    'reminder_days' => $record->reminder_days,
                     'title' => $record->title,
-                    'subject' => $record->subject,
-                    'body' => $record->body ?? '',
                 ];
             }
 
@@ -341,7 +345,7 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Delete channel SLA configuration request.');
 
         try {
-            $required = ['channel', 'type', 'timeline', 'last_modified_by'];
+            $required = ['reminder_id', 'last_modified_by'];
             foreach ($required as $field) {
                 if (! $request->has($field)) {
                     return response()->json([
@@ -351,20 +355,9 @@ class ChannelSlaController extends ApplicationBaseController
                 }
             }
 
-            if (! in_array($request->type, ['cron', 'manual'])) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'type must be cron or manual',
-                ], 400);
-            }
-
-            $timelineDays = $request->type === 'manual' ? 0 : $request->timeline;
-
             $affected = \DB::connection('rds_eform')
                 ->table('channel_reminders')
-                ->where('channel', $request->channel)
-                ->where('type', $request->type)
-                ->where('timeline_days', $timelineDays)
+                ->where('reminder_id', $request->reminder_id)
                 ->update([
                     'status' => 'deleted',
                     'last_modified_by' => $request->last_modified_by,
@@ -398,6 +391,62 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json([
                 'code' => 500,
                 'message' => 'An error occurred while deleting channel SLA configuration.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Get reminder email details
+     */
+    public function getReminderEmail(Request $request, $reminderId = null): JsonResponse
+    {
+        $this->logRequest($request, 'Get reminder email request.');
+
+        try {
+            if (! $reminderId) {
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'Reminder not found',
+                ], 404);
+            }
+
+            $reminder = \DB::connection('rds_eform')
+                ->table('channel_reminders')
+                ->where('reminder_id', $reminderId)
+                ->first();
+
+            if (! $reminder) {
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'Reminder not found',
+                ], 404);
+            }
+
+            $data = [
+                'reminder_id' => $reminder->reminder_id,
+                'channel' => $reminder->channel,
+                'type' => $reminder->type,
+                'reminder_days' => $reminder->reminder_days,
+                'title' => $reminder->title,
+                'subject' => $reminder->subject,
+                'body' => $reminder->body,
+            ];
+
+            $this->logResponse('Get reminder email response.', $data);
+
+            return response()->json($data);
+
+        } catch (\Exception $e) {
+            $this->logError($request, 'Error fetching reminder email', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return response()->json([
+                'code' => 500,
+                'message' => 'An error occurred while fetching reminder email.',
             ], 500);
         }
     }

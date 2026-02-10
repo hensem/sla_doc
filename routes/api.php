@@ -157,6 +157,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::post('/update_channel_sla', [ChannelSlaController::class, 'update']);
             Route::post('/get_channel_sla', [ChannelSlaController::class, 'getChannelSla']);
             Route::post('/delete_channel_sla', [ChannelSlaController::class, 'delete']);
+            Route::get('/get_reminder/{reminder_id?}', [ChannelSlaController::class, 'getReminderEmail']);
         });
 
         // dashboard route

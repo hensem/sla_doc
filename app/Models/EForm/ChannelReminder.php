@@ -10,9 +10,9 @@ class ChannelReminder extends Model
 
     protected $table = 'channel_reminders';
 
-    public $incrementing = false;
+    protected $primaryKey = 'reminder_id';
 
-    protected $primaryKey = null;
+    public $incrementing = true;
 
     public $timestamps = false;
 }
