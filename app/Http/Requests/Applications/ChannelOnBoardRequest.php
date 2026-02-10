@@ -92,7 +92,7 @@ class ChannelOnBoardRequest extends FormRequest
             'filter.last_reply_date' => 'nullable|array',
             'filter.last_reply_date.from' => 'nullable|date',
             'filter.last_reply_date.to' => $this->dateRangeRule('filter.last_reply_date.from', 'The last reply date range must not exceed 1 year.'),
-            'filter.submission_status' => 'nullable|string|max:50',
+            'filter.submission_status' => 'nullable|array',
             'filter.channel' => 'nullable|string|max:50',
             'filter.onboard_country' => 'nullable|string|max:10',
             'filter.channel_status' => 'nullable|string|max:50',

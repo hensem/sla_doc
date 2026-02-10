@@ -90,6 +90,8 @@ class ChannelOnBoardService
             $query->where('country', $value);
         } elseif ($field === 'submission_batch') {
             $query->where('submission_id', $value);
+        } elseif ($field === 'submission_status' && is_array($value)) {
+            $query->whereIn($field, $value);
         } elseif ($field === 'submission_date' && is_array($value)) {
             $this->applyDateFilter($query, 'submission_date', $value);
         } elseif ($field === 'last_reply_date' && is_array($value)) {
