@@ -20,42 +20,34 @@ class EmailService
     public function sendUrgentReminderEmail(string $submissionId, int $sla, string $channel): array
     {
         try {
-            // Get channel emails from database using code column
-            $channelRecord = Channel::where('code', $channel)->first();
+            // Get SLA_PIC from CouchDB
+            try {
+                $couchClient = new \PHPOnCouch\CouchClient(
+                    config('database.connections.cdb_master.url'),
+                    'channel_settings'
+                );
+                $doc = $couchClient->getDoc($channel);
 
-            if (! $channelRecord) {
-                // Fallback to file-based approach
-                $channelEmailsPath = storage_path('email_template/channel_emails.php');
-                if (! file_exists($channelEmailsPath)) {
+                $slaPic = null;
+                if (isset($doc->onboard_setting) && isset($doc->onboard_setting->SLA_PIC)) {
+                    $slaPic = $doc->onboard_setting->SLA_PIC;
+                } elseif (isset($doc->SLA_PIC)) {
+                    $slaPic = $doc->SLA_PIC;
+                }
+
+                if (empty($slaPic)) {
                     return [
                         'success' => false,
-                        'message' => 'Channel not found in database and no file configuration available',
+                        'message' => "No SLA_PIC found for channel '{$channel}'",
                     ];
                 }
 
-                $channelEmails = include $channelEmailsPath;
-
-                if (! isset($channelEmails[$channel])) {
-                    return [
-                        'success' => false,
-                        'message' => "Channel '{$channel}' not found in email configuration",
-                    ];
-                }
-
-                $originalEmails = $channelEmails[$channel];
-            } else {
-                // Use direct query since relationship isn't working properly
-                $originalEmails = \DB::connection('rds_eform')->table('channel_pics')
-                    ->where('channel_id', $channelRecord->channel_id)
-                    ->pluck('email')
-                    ->toArray();
-
-                if (empty($originalEmails)) {
-                    return [
-                        'success' => false,
-                        'message' => "No email addresses found for channel '{$channel}'",
-                    ];
-                }
+                $originalEmails = array_map('trim', explode(',', $slaPic));
+            } catch (\Exception $e) {
+                return [
+                    'success' => false,
+                    'message' => "Channel '{$channel}' not found in CouchDB: {$e->getMessage()}",
+                ];
             }
 
             // FIXME: Comment this when move to Production
@@ -68,15 +60,16 @@ class EmailService
                 $toEmails = $originalEmails;
             }
 
-            // Get email subject from database
-            $channelReminder = ChannelReminder::where('type', 'urgent')
-                ->where('channel_id', $channelRecord->channel_id)
+            // Get email subject and body from database
+            $channelReminder = ChannelReminder::where('type', 'manual')
+                ->where('channel', $channel)
+                ->where('timeline_days', 0)
+                ->where('status', 'active')
                 ->first();
 
             Log::info('Channel reminder record used', [
-                'channel_reminder_id' => $channelReminder ? $channelReminder->id : null,
-                'channel_id' => $channelRecord->channel_id,
-                'type' => 'urgent',
+                'channel' => $channel,
+                'type' => 'manual',
                 'subject' => $channelReminder ? $channelReminder->subject : null,
             ]);
 

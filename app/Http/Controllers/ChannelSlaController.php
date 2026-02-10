@@ -84,92 +84,68 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Update channel SLA configuration request.');
 
         try {
-            // Validate channel_id or channel is present
-            if (! $request->has('channel_id') && ! $request->has('channel')) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'Either channel_id or channel is required',
-                ], 400);
-            }
-
-            // Get channel record
-            if ($request->has('channel_id')) {
-                $channel = Channel::where('channel_id', $request->channel_id)->first();
-            } else {
-                $channel = Channel::where('code', $request->channel)->first();
-            }
-
-            if (! $channel) {
-                return response()->json([
-                    'code' => 404,
-                    'message' => 'Channel not found',
-                ], 404);
-            }
-
-            // Check at least one update parameter is present
-            $updateFields = ['breach', 'first_timeline', 'first_subject', 'first_body',
-                'second_timeline', 'second_subject', 'second_body',
-                'third_timeline', 'third_subject', 'third_body',
-                'final_timeline', 'final_subject', 'final_body',
-                'urgent_subject', 'urgent_body'];
-
-            if (! $request->hasAny($updateFields)) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'At least one field to update is required',
-                ], 400);
-            }
-
-            // Update channel breach days
-            if ($request->has('breach')) {
-                $channel->breached_days = $request->breach;
-                $channel->save();
-            }
-
-            // Update reminders
-            $reminderTypes = ['first', 'second', 'third', 'final', 'urgent'];
-
-            foreach ($reminderTypes as $type) {
-                $timelineKey = $type.'_timeline';
-                $subjectKey = $type.'_subject';
-                $bodyKey = $type.'_body';
-
-                if ($request->has($timelineKey) || $request->has($subjectKey) || $request->has($bodyKey)) {
-                    $reminder = ChannelReminder::where('channel', $channel->code)
-                        ->where('type', $type)
-                        ->first();
-
-                    if (! $reminder) {
-                        $reminder = new ChannelReminder;
-                        $reminder->channel = $channel->code;
-                        $reminder->type = $type;
-                    }
-
-                    if ($request->has($timelineKey)) {
-                        $reminder->timeline_days = $request->input($timelineKey);
-                    }
-
-                    if ($request->has($subjectKey)) {
-                        $reminder->subject = $request->input($subjectKey);
-                    }
-
-                    if ($request->has($bodyKey)) {
-                        $reminder->body = $request->input($bodyKey);
-                    }
-
-                    $reminder->save();
+            $required = ['channel', 'type', 'timeline', 'title', 'subject', 'body', 'last_modified_by'];
+            foreach ($required as $field) {
+                if (! $request->has($field)) {
+                    return response()->json([
+                        'code' => 400,
+                        'message' => "{$field} is required",
+                    ], 400);
                 }
             }
 
+            if (! in_array($request->type, ['cron', 'manual'])) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'type must be cron or manual',
+                ], 400);
+            }
+
+            $timelineDays = $request->type === 'manual' ? 0 : $request->timeline;
+
+            $existing = \DB::connection('rds_eform')
+                ->table('channel_reminders')
+                ->where('channel', $request->channel)
+                ->where('type', $request->type)
+                ->where('timeline_days', $timelineDays)
+                ->first();
+
             $data = [
-                'code' => 200,
-                'message' => 'Channel SLA configuration updated successfully',
-                'channel_id' => $channel->channel_id,
+                'channel' => $request->channel,
+                'type' => $request->type,
+                'timeline_days' => $timelineDays,
+                'title' => $request->title,
+                'subject' => $request->subject,
+                'body' => $request->body,
+                'last_modified_by' => $request->last_modified_by,
+                'status' => 'active',
+                'updated_at' => now(),
             ];
 
-            $this->logResponse('Update channel SLA configuration response.', $data);
+            if ($existing) {
+                \DB::connection('rds_eform')
+                    ->table('channel_reminders')
+                    ->where('channel', $request->channel)
+                    ->where('type', $request->type)
+                    ->where('timeline_days', $timelineDays)
+                    ->update($data);
+                $message = 'Channel SLA configuration updated successfully';
+            } else {
+                $data['created_at'] = now();
+                \DB::connection('rds_eform')
+                    ->table('channel_reminders')
+                    ->insert($data);
+                $message = 'Channel SLA configuration created successfully';
+            }
 
-            return response()->json($data);
+            $response = [
+                'code' => 200,
+                'message' => $message,
+            ];
+
+            $this->logResponse('Update channel SLA configuration response.', $response);
+
+            return response()->json($response);
 
         } catch (\Exception $e) {
             $this->logError($request, 'Error updating channel SLA configuration', [
@@ -353,6 +329,75 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json([
                 'code' => 500,
                 'message' => 'An error occurred while fetching channel SLA.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Delete channel SLA configuration
+     */
+    public function delete(Request $request): JsonResponse
+    {
+        $this->logRequest($request, 'Delete channel SLA configuration request.');
+
+        try {
+            $required = ['channel', 'type', 'timeline', 'last_modified_by'];
+            foreach ($required as $field) {
+                if (! $request->has($field)) {
+                    return response()->json([
+                        'code' => 400,
+                        'message' => "{$field} is required",
+                    ], 400);
+                }
+            }
+
+            if (! in_array($request->type, ['cron', 'manual'])) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'type must be cron or manual',
+                ], 400);
+            }
+
+            $timelineDays = $request->type === 'manual' ? 0 : $request->timeline;
+
+            $affected = \DB::connection('rds_eform')
+                ->table('channel_reminders')
+                ->where('channel', $request->channel)
+                ->where('type', $request->type)
+                ->where('timeline_days', $timelineDays)
+                ->update([
+                    'status' => 'deleted',
+                    'last_modified_by' => $request->last_modified_by,
+                    'updated_at' => now(),
+                ]);
+
+            if ($affected === 0) {
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'No records found to delete',
+                ], 404);
+            }
+
+            $response = [
+                'code' => 200,
+                'message' => 'Channel SLA configuration deleted successfully',
+            ];
+
+            $this->logResponse('Delete channel SLA configuration response.', $response);
+
+            return response()->json($response);
+
+        } catch (\Exception $e) {
+            $this->logError($request, 'Error deleting channel SLA configuration', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return response()->json([
+                'code' => 500,
+                'message' => 'An error occurred while deleting channel SLA configuration.',
             ], 500);
         }
     }
