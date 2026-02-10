@@ -84,7 +84,7 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Update channel SLA configuration request.');
 
         try {
-            $required = ['reminder_id', 'title', 'subject', 'body', 'last_modified_by'];
+            $required = ['reminder_id', 'type', 'reminder_days', 'title', 'subject', 'body', 'modified_by'];
             foreach ($required as $field) {
                 if (! $request->has($field)) {
                     return response()->json([
@@ -92,6 +92,13 @@ class ChannelSlaController extends ApplicationBaseController
                         'message' => "{$field} is required",
                     ], 400);
                 }
+            }
+
+            if (! in_array($request->type, ['cron', 'manual'])) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'type must be cron or manual',
+                ], 400);
             }
 
             $reminder = \DB::connection('rds_eform')
@@ -106,14 +113,35 @@ class ChannelSlaController extends ApplicationBaseController
                 ], 404);
             }
 
+            // Check if changing to manual type
+            if ($request->type === 'manual' && $reminder->type !== 'manual') {
+                $existingManual = \DB::connection('rds_eform')
+                    ->table('channel_reminders')
+                    ->where('channel', $reminder->channel)
+                    ->where('type', 'manual')
+                    ->where('reminder_id', '!=', $request->reminder_id)
+                    ->exists();
+
+                if ($existingManual) {
+                    return response()->json([
+                        'code' => 400,
+                        'message' => 'Channel already has a manual reminder',
+                    ], 400);
+                }
+            }
+
+            $reminderDays = $request->type === 'manual' ? 0 : $request->reminder_days;
+
             \DB::connection('rds_eform')
                 ->table('channel_reminders')
                 ->where('reminder_id', $request->reminder_id)
                 ->update([
+                    'type' => $request->type,
+                    'reminder_days' => $reminderDays,
                     'title' => $request->title,
                     'subject' => $request->subject,
                     'body' => $request->body,
-                    'last_modified_by' => $request->last_modified_by,
+                    'modified_by' => $request->modified_by,
                     'status' => 'active',
                     'updated_at' => now(),
                 ]);
@@ -345,7 +373,7 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Delete channel SLA configuration request.');
 
         try {
-            $required = ['reminder_id', 'last_modified_by'];
+            $required = ['reminder_id', 'modified_by'];
             foreach ($required as $field) {
                 if (! $request->has($field)) {
                     return response()->json([
@@ -360,7 +388,7 @@ class ChannelSlaController extends ApplicationBaseController
                 ->where('reminder_id', $request->reminder_id)
                 ->update([
                     'status' => 'deleted',
-                    'last_modified_by' => $request->last_modified_by,
+                    'modified_by' => $request->modified_by,
                     'updated_at' => now(),
                 ]);
 
