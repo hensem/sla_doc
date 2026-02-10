@@ -163,8 +163,8 @@ class EmailService
 
             // Replace variables
             $emailContent = str_replace([
-                '[submission_id]',
-                '[sla]',
+                '<%submission_id%>',
+                '<%sla%>',
             ], [
                 $submissionId,
                 $sla,

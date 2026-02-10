@@ -155,7 +155,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::get('/get_channel', [ChannelSlaController::class, 'getChannel']);
             Route::get('/get_channels', [ChannelSlaController::class, 'getChannels']);
             Route::post('/update_channel_sla', [ChannelSlaController::class, 'update']);
-            Route::post('/get_channel_sla', [ChannelSlaController::class, 'show']);
+            Route::post('/get_channel_sla', [ChannelSlaController::class, 'getChannelSla']);
         });
 
         // dashboard route

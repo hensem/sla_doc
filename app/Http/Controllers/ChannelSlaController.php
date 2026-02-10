@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Models\EForm\Channel;
 use App\Models\EForm\ChannelReminder;
+use App\Services\CouchDBService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use PHPOnCouch\CouchException;
 
 class ChannelSlaController extends ApplicationBaseController
 {
@@ -40,7 +42,7 @@ class ChannelSlaController extends ApplicationBaseController
                 ], 404);
             }
 
-            $reminders = ChannelReminder::where('channel_id', $channelRecord->channel_id)->get();
+            $reminders = ChannelReminder::where('channel', $channelRecord->code)->get();
 
             $data = [
                 'channel' => $channelRecord->code,
@@ -133,13 +135,13 @@ class ChannelSlaController extends ApplicationBaseController
                 $bodyKey = $type.'_body';
 
                 if ($request->has($timelineKey) || $request->has($subjectKey) || $request->has($bodyKey)) {
-                    $reminder = ChannelReminder::where('channel_id', $channel->channel_id)
+                    $reminder = ChannelReminder::where('channel', $channel->code)
                         ->where('type', $type)
                         ->first();
 
                     if (! $reminder) {
                         $reminder = new ChannelReminder;
-                        $reminder->channel_id = $channel->channel_id;
+                        $reminder->channel = $channel->code;
                         $reminder->type = $type;
                     }
 
@@ -243,6 +245,114 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json([
                 'code' => 500,
                 'message' => 'An error occurred while fetching channels.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Get channel SLA configuration from CouchDB and MySQL
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function getChannelSla(Request $request): JsonResponse
+    {
+        $this->logRequest($request, 'Get channel SLA new request.');
+
+        try {
+            // Validate channel parameter is present
+            $channel = $request->input('channel');
+            if (empty($channel)) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'Channel parameter is required',
+                ], 400);
+            }
+
+            // Get breach value and SLA_PIC from CouchDB channel_settings document
+            $breach = null;
+            $slaPic = null;
+            try {
+                $couchClient = new \PHPOnCouch\CouchClient(
+                    config('database.connections.cdb_master.url'),
+                    'channel_settings'
+                );
+                $doc = $couchClient->getDoc($channel);
+
+                // Log the full document for debugging
+                $this->logError($request, 'CouchDB document retrieved', [
+                    'channel' => $channel,
+                    'document' => json_encode($doc),
+                ]);
+
+                // Navigate to onboard_setting->SLA_CHANNEL
+                if (isset($doc->onboard_setting) && isset($doc->onboard_setting->SLA_CHANNEL)) {
+                    $breach = $doc->onboard_setting->SLA_CHANNEL;
+                } elseif (isset($doc->SLA_CHANNEL)) {
+                    $breach = $doc->SLA_CHANNEL;
+                } elseif (isset($doc->onboard_setting)) {
+                    $this->logError($request, 'CouchDB onboard_setting exists but SLA_CHANNEL not found', [
+                        'channel' => $channel,
+                        'onboard_setting' => json_encode($doc->onboard_setting),
+                    ]);
+                }
+
+                // Navigate to onboard_setting->SLA_PIC
+                if (isset($doc->onboard_setting) && isset($doc->onboard_setting->SLA_PIC)) {
+                    $slaPic = $doc->onboard_setting->SLA_PIC;
+                } elseif (isset($doc->SLA_PIC)) {
+                    $slaPic = $doc->SLA_PIC;
+                } elseif (isset($doc->onboard_setting)) {
+                    $this->logError($request, 'CouchDB onboard_setting exists but SLA_PIC not found', [
+                        'channel' => $channel,
+                        'onboard_setting' => json_encode($doc->onboard_setting),
+                    ]);
+                }
+            } catch (CouchException $e) {
+                $this->logError($request, 'CouchDB document not found', [
+                    'channel' => $channel,
+                    'exception' => $e->getMessage(),
+                ]);
+            }
+
+            // Get reminders from MySQL channel_reminders table
+            $reminders = [];
+            $reminderRecords = ChannelReminder::where('channel', $channel)
+                ->where('status', 'active')
+                ->get();
+
+            foreach ($reminderRecords as $record) {
+                $reminders[] = [
+                    'type' => $record->type,
+                    'timeline_days' => $record->timeline_days,
+                    'title' => $record->title,
+                    'subject' => $record->subject,
+                    'body' => $record->body ?? '',
+                ];
+            }
+
+            $data = [
+                'channel' => $channel,
+                'breach' => $breach,
+                'sla_pic' => $slaPic,
+                'reminders' => $reminders,
+            ];
+
+            $this->logResponse('Get channel SLA new response.', $data);
+
+            return response()->json($data);
+
+        } catch (\Exception $e) {
+            $this->logError($request, 'Error fetching channel SLA', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return response()->json([
+                'code' => 500,
+                'message' => 'An error occurred while fetching channel SLA.',
             ], 500);
         }
     }
