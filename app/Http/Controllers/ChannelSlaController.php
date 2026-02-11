@@ -80,6 +80,181 @@ class ChannelSlaController extends ApplicationBaseController
     /**
      * Update channel SLA configuration
      */
+    public function create(Request $request): JsonResponse
+    {
+        $this->logRequest($request, 'Create channel SLA configuration request.');
+
+        try {
+            if (! $request->has('channel')) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'channel is required',
+                ], 400);
+            }
+
+            $allowedChannels = \DB::connection('rds_eform')
+                ->table('channel_application_submission')
+                ->select('channel')
+                ->distinct()
+                ->orderBy('channel')
+                ->pluck('channel');
+            $allowedChannelIds = $allowedChannels->map(fn ($id) => (string) $id)->all();
+            $allowedChannelNames = $allowedChannelIds;
+            $channelId = (string) $request->input('channel');
+            $formatNames = static function (array $names): string {
+                $count = count($names);
+                if ($count === 0) {
+                    return '';
+                }
+                if ($count === 1) {
+                    return $names[0];
+                }
+                if ($count === 2) {
+                    return $names[0].' and '.$names[1];
+                }
+
+                $last = array_pop($names);
+
+                return implode(', ', $names).' and '.$last;
+            };
+
+            if (! in_array($channelId, $allowedChannelIds, true)) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'channel not found. only these channels can be created '.$formatNames($allowedChannelNames),
+                ], 400);
+            }
+
+            if (! $request->has('type')) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'type is required',
+                ], 400);
+            }
+            if (! in_array($request->input('type'), ['cron', 'manual'], true)) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'type must be cron or manual',
+                ], 400);
+            }
+
+            if (! $request->has('reminder_days')) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'reminder_days is required',
+                ], 400);
+            }
+            $reminderDays = filter_var($request->input('reminder_days'), FILTER_VALIDATE_INT);
+            if ($reminderDays === false || $reminderDays <= 0) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'reminder_days must be integer greater than 0',
+                ], 400);
+            }
+
+            if (! $request->has('title')) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'title is required',
+                ], 400);
+            }
+            if (! is_string($request->input('title')) || trim($request->input('title')) === '') {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'title must be a string',
+                ], 400);
+            }
+
+            if (! $request->has('subject')) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'subject is required',
+                ], 400);
+            }
+            if (! is_string($request->input('subject')) || trim($request->input('subject')) === '') {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'subject must be a string',
+                ], 400);
+            }
+
+            if (! $request->has('body')) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'body is required',
+                ], 400);
+            }
+            if (! is_string($request->input('body')) || trim($request->input('body')) === '') {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'body must be a string',
+                ], 400);
+            }
+
+            $channelCode = $channelId;
+
+            if ($request->input('type') === 'manual') {
+                $hasActiveManual = \DB::connection('rds_eform')
+                    ->table('channel_reminders')
+                    ->where('channel', $channelCode)
+                    ->where('type', 'manual')
+                    ->where('status', 'active')
+                    ->exists();
+
+                if ($hasActiveManual) {
+                    return response()->json([
+                        'code' => 400,
+                        'message' => 'only 1 reminder of type manual is allow for each channel',
+                    ], 400);
+                }
+            }
+
+            $newReminderId = \DB::connection('rds_eform')
+                ->table('channel_reminders')
+                ->insertGetId([
+                    'channel' => $channelCode,
+                    'type' => $request->input('type'),
+                    'reminder_days' => $reminderDays,
+                    'status' => 'active',
+                    'title' => $request->input('title'),
+                    'subject' => $request->input('subject'),
+                    'body' => $request->input('body'),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ], 'reminder_id');
+
+            $response = [
+                'data' => [
+                    'code' => 'SUCCESS',
+                    'message' => 'Success.',
+                    'body' => [
+                        'reminder_id' => $newReminderId,
+                    ],
+                ],
+            ];
+
+            $this->logResponse('Create channel SLA configuration response.', $response);
+
+            return response()->json($response);
+
+        } catch (\Exception $e) {
+            $this->logError($request, 'Error creating channel SLA configuration', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return response()->json([
+                'code' => 500,
+                'message' => 'An error occurred while creating channel SLA configuration.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Update channel SLA configuration
+     */
     public function update(Request $request): JsonResponse
     {
         $this->logRequest($request, 'Update channel SLA configuration request.');
