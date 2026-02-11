@@ -413,8 +413,8 @@ class ChannelSlaController extends ApplicationBaseController
                 }
 
                 $result[] = [
-                    'id' => $channelId,
-                    'name' => $doc['name'] ?? $channelId,
+                    'channel' => $channelId,
+                    'channel_title' => $doc['name'] ?? $channelId,
                 ];
             }
 
@@ -440,14 +440,14 @@ class ChannelSlaController extends ApplicationBaseController
                     }
 
                     $overrideResult[] = [
-                        'id' => $channelId,
-                        'name' => $name,
+                        'channel' => $channelId,
+                        'channel_title' => $name,
                     ];
                 }
 
                 $result = $overrideResult;
             } else {
-                usort($result, fn ($a, $b) => strcmp((string) $a['name'], (string) $b['name']));
+                usort($result, fn ($a, $b) => strcmp((string) $a['channel_title'], (string) $b['channel_title']));
             }
 
             $this->logResponse('Get channels by onboard type response.', $result);
