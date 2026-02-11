@@ -8,7 +8,8 @@ use App\Models\EForm\Channel;
 use App\Models\EForm\ChannelReminder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use PHPOnCouch\CouchException;
+use PHPOnCouch\Exceptions\CouchException;
+use PHPOnCouch\Exceptions\CouchNotFoundException;
 
 class ChannelSlaController extends ApplicationBaseController
 {
@@ -297,13 +298,13 @@ class ChannelSlaController extends ApplicationBaseController
      * @param Request $request
      * @return JsonResponse
      */
-    public function getChannelSla(Request $request): JsonResponse
+    public function getChannelSla(Request $request, ?string $channel = null): JsonResponse
     {
         $this->logRequest($request, 'Get channel SLA new request.');
 
         try {
             // Validate channel parameter is present
-            $channel = $request->input('channel');
+            $channel = $channel ?? $request->input('channel');
             if (empty($channel)) {
                 return response()->json([
                     'code' => 400,
@@ -350,11 +351,18 @@ class ChannelSlaController extends ApplicationBaseController
                         'onboard_setting' => json_encode($doc->onboard_setting),
                     ]);
                 }
-            } catch (CouchException $e) {
+            } catch (CouchNotFoundException $e) {
                 $this->logError($request, 'CouchDB document not found', [
                     'channel' => $channel,
                     'exception' => $e->getMessage(),
                 ]);
+
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'channel not found',
+                ], 404);
+            } catch (CouchException $e) {
+                throw $e;
             }
 
             // Get reminders from MySQL channel_reminders table
