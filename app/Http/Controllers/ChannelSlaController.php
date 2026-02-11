@@ -325,8 +325,13 @@ class ChannelSlaController extends ApplicationBaseController
                 ]);
 
             $response = [
-                'code' => 200,
-                'message' => 'Channel SLA configuration updated successfully',
+                'data' => [
+                    'code' => 'SUCCESS',
+                    'message' => 'Success.',
+                    'body' => [
+                        'reminder_id' => (int) $request->reminder_id,
+                    ],
+                ],
             ];
 
             $this->logResponse('Update channel SLA configuration response.', $response);
@@ -344,35 +349,6 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json([
                 'code' => 500,
                 'message' => 'An error occurred while updating channel SLA configuration.',
-            ], 500);
-        }
-    }
-
-    /**
-     * Get all channels
-     */
-    public function getChannels(Request $request): JsonResponse
-    {
-        $this->logRequest($request, 'Get all channels request.');
-
-        try {
-            $channels = Channel::select('channel_id as id', 'code as channel')->get();
-
-            $this->logResponse('Get all channels response.', $channels->toArray());
-
-            return response()->json($channels);
-
-        } catch (\Exception $e) {
-            $this->logError($request, 'Error fetching channels', [
-                'exception' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ]);
-
-            return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while fetching channels.',
             ], 500);
         }
     }
@@ -644,8 +620,13 @@ class ChannelSlaController extends ApplicationBaseController
             }
 
             $response = [
-                'code' => 200,
-                'message' => 'Channel SLA configuration deleted successfully',
+                'data' => [
+                    'code' => 'SUCCESS',
+                    'message' => 'Success.',
+                    'body' => [
+                        'reminder_id' => (int) $request->reminder_id,
+                    ],
+                ],
             ];
 
             $this->logResponse('Delete channel SLA configuration response.', $response);
@@ -663,6 +644,61 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json([
                 'code' => 500,
                 'message' => 'An error occurred while deleting channel SLA configuration.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Get reminder email details
+     */
+    public function getChannelSlaDetail(Request $request): JsonResponse
+    {
+        $this->logRequest($request, 'Get channel SLA detail request.');
+
+        try {
+            if (! $request->has('reminder_id')) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'reminder_id is required',
+                ], 400);
+            }
+
+            $reminder = \DB::connection('rds_eform')
+                ->table('channel_reminders')
+                ->where('reminder_id', $request->reminder_id)
+                ->first();
+
+            if (! $reminder) {
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'Reminder not found',
+                ], 404);
+            }
+
+            $data = [
+                'reminder_id' => $reminder->reminder_id,
+                'type' => $reminder->type,
+                'reminder_days' => $reminder->reminder_days,
+                'title' => $reminder->title,
+                'subject' => $reminder->subject,
+                'body' => $reminder->body,
+            ];
+
+            $this->logResponse('Get channel SLA detail response.', $data);
+
+            return response()->json($data);
+
+        } catch (\Exception $e) {
+            $this->logError($request, 'Error fetching channel SLA detail', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return response()->json([
+                'code' => 500,
+                'message' => 'An error occurred while fetching channel SLA detail.',
             ], 500);
         }
     }
