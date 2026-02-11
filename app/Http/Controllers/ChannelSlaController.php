@@ -394,40 +394,7 @@ class ChannelSlaController extends ApplicationBaseController
                 ];
             }
 
-            // FIXME: Comment this when move to Production, or when CDB is fixed
-            if ($parameter === 'manual') {
-                $channels = \DB::connection('rds_eform')
-                    ->table('channel_application_submission')
-                    ->select('channel')
-                    ->distinct()
-                    ->orderBy('channel')
-                    ->pluck('channel');
 
-                foreach ($channels as $channelId) {
-                    try {
-                        $doc = CouchDb::connection('cdb_master')->getDoc($channelId, 'channel_settings');
-                        if (empty($doc)) {
-                            return response()->json([
-                                'code' => 400,
-                                'message' => 'channel_id not found in Couch DB',
-                            ], 400);
-                        }
-                    } catch (\Exception $e) {
-                        return response()->json([
-                            'code' => 400,
-                            'message' => 'channel_id not found in Couch DB',
-                        ], 400);
-                    }
-
-                    $docOnboardType = $doc['onboard_setting']['onboard_type'] ?? null;
-                    if ($docOnboardType !== $parameter) {
-                        return response()->json([
-                            'code' => 400,
-                            'message' => "channel_id {$channelId} not found in onboard_type {$parameter} list",
-                        ], 400);
-                    }
-                }
-            }
 
             usort($result, fn ($a, $b) => strcmp((string) $a['channel_title'], (string) $b['channel_title']));
 
