@@ -70,13 +70,20 @@ class ChannelOnBoardController extends ApplicationBaseController
      * Send urgent reminder email for a submission batch.
      *
      * @param  \Illuminate\Http\Request  $request  The HTTP request instance.
-     * @param  string  $submission_batch  The submission batch identifier.
      * @return \Illuminate\Http\JsonResponse JSON response with the result.
      */
-    public function sendUrgentReminder(\Illuminate\Http\Request $request, string $submission_batch)
+    public function sendUrgentReminder(\Illuminate\Http\Request $request)
     {
         $this->logRequest($request, 'Send urgent reminder request.');
         try {
+            $submission_batch = $request->input('submission_batch');
+            if (empty($submission_batch)) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'submission_batch is required',
+                ], 400);
+            }
+
             $data = $this->channelOnBoardSvc->sendUrgentReminder($submission_batch);
             $this->logResponse('Send urgent reminder response.', $data);
 

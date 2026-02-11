@@ -144,7 +144,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::middleware(['throttle:60,1'])->group(function () {
                 Route::post('/get_bulk_application_submission', [ChannelOnBoardController::class, 'getBulkApplicationSubmission']);
                 Route::post('/get_channel_application_list', [ChannelOnBoardController::class, 'getChannelApplicationList']);
-                Route::get('/send_urgent_reminder/{submission_batch}', [ChannelOnBoardController::class, 'sendUrgentReminder']);
+                Route::post('/send_urgent_reminder', [ChannelOnBoardController::class, 'sendUrgentReminder']);
             });
 
             // 2.0 Manual Channel Trigger (UAT Testing)
@@ -152,7 +152,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::post('/trigger_channel_response', [ManualChannelTriggerController::class, 'triggerChannelResponse']);
 
             // 3.0 Channel SLA Management
-            Route::get('/get_channel', [ChannelSlaController::class, 'getChannel']);
+            Route::get('/get_channel/{parameter?}', [ChannelSlaController::class, 'getChannel']);
             Route::get('/get_channels', [ChannelSlaController::class, 'getChannels']);
             Route::post('/update_channel_sla', [ChannelSlaController::class, 'update']);
             Route::post('/get_channel_sla', [ChannelSlaController::class, 'getChannelSla']);

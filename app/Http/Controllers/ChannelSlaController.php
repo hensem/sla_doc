@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Facades\CouchDb;
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Models\EForm\Channel;
 use App\Models\EForm\ChannelReminder;
-use App\Services\CouchDBService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use PHPOnCouch\CouchException;
@@ -202,13 +202,51 @@ class ChannelSlaController extends ApplicationBaseController
     }
 
     /**
-     * Get distinct channels from submissions
+     * Get channels either by onboard type or from submission channels list
      */
-    public function getChannel(Request $request): JsonResponse
+    public function getChannel(Request $request, ?string $parameter = null): JsonResponse
     {
-        $this->logRequest($request, 'Get distinct channels from submissions request.');
+        $this->logRequest($request, 'Get channel list request.');
 
         try {
+            // If parameter is provided, use onboard_type filter behavior.
+            if ($parameter !== null && $parameter !== '') {
+                $onboardType = $parameter;
+                if (! in_array($onboardType, ['direct', 'manual', 'api'])) {
+                    return response()->json([
+                        'code' => 400,
+                        'message' => 'onboard_type must be direct, manual or api',
+                    ], 400);
+                }
+
+                $docs = CouchDb::connection('cdb_master')->find(
+                    ['onboard_setting.onboard_type' => $onboardType],
+                    'channel_settings',
+                    ['fields' => ['_id', 'name']]
+                );
+
+                $result = [];
+                foreach ($docs as $doc) {
+                    $channelId = $doc['_id'] ?? null;
+                    if (! $channelId) {
+                        continue;
+                    }
+
+                    $result[] = [
+                        'id' => $channelId,
+                        'name' => $doc['name'] ?? $channelId,
+                    ];
+                }
+
+                usort($result, fn ($a, $b) => strcmp((string) $a['name'], (string) $b['name']));
+
+                $this->logResponse('Get channels by onboard type response.', $result);
+
+                return response()->json($result);
+            }
+
+            // If parameter is missing, get distinct channels from submissions
+            // then map id/name from channel_settings document by id.
             $channels = \DB::connection('rds_eform')
                 ->table('channel_application_submission')
                 ->select('channel')
@@ -217,20 +255,15 @@ class ChannelSlaController extends ApplicationBaseController
                 ->pluck('channel');
 
             $result = [];
-            $couchClient = new \PHPOnCouch\CouchClient(
-                config('database.connections.cdb_master.url'),
-                'channel_settings'
-            );
-
             foreach ($channels as $channelId) {
                 $name = $channelId;
                 try {
-                    $doc = $couchClient->getDoc($channelId);
-                    if (isset($doc->name)) {
-                        $name = $doc->name;
+                    $doc = CouchDb::connection('cdb_master')->getDoc($channelId, 'channel_settings');
+                    if (isset($doc['name']) && ! empty($doc['name'])) {
+                        $name = $doc['name'];
                     }
                 } catch (\Exception $e) {
-                    // If channel not found in CouchDB, use channel ID as name
+                    // If channel settings not found, keep channel id as name
                 }
 
                 $result[] = [
@@ -244,7 +277,7 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json($result);
 
         } catch (\Exception $e) {
-            $this->logError($request, 'Error fetching distinct channels', [
+            $this->logError($request, 'Error fetching channel list', [
                 'exception' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
                 'file' => $e->getFile(),
