@@ -375,7 +375,7 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Delete channel SLA configuration request.');
 
         try {
-            $required = ['reminder_id', 'modified_by'];
+            $required = ['reminder_id', 'modify_by'];
             foreach ($required as $field) {
                 if (! $request->has($field)) {
                     return response()->json([
@@ -385,20 +385,39 @@ class ChannelSlaController extends ApplicationBaseController
                 }
             }
 
+            $existingReminder = \DB::connection('rds_eform')
+                ->table('channel_reminders')
+                ->where('reminder_id', $request->reminder_id)
+                ->first();
+
+            if (! $existingReminder) {
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'No records found to delete',
+                ], 404);
+            }
+
+            if ($existingReminder->status === 'deleted') {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'Channel already deleted',
+                ], 400);
+            }
+
             $affected = \DB::connection('rds_eform')
                 ->table('channel_reminders')
                 ->where('reminder_id', $request->reminder_id)
                 ->update([
                     'status' => 'deleted',
-                    'modified_by' => $request->modified_by,
+                    'modified_by' => $request->modify_by,
                     'updated_at' => now(),
                 ]);
 
             if ($affected === 0) {
                 return response()->json([
-                    'code' => 404,
-                    'message' => 'No records found to delete',
-                ], 404);
+                    'code' => 500,
+                    'message' => 'Failed to delete channel SLA configuration',
+                ], 500);
             }
 
             $response = [
