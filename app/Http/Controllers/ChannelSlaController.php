@@ -92,36 +92,29 @@ class ChannelSlaController extends ApplicationBaseController
                 ], 400);
             }
 
-            $allowedChannels = \DB::connection('rds_eform')
-                ->table('channel_application_submission')
-                ->select('channel')
-                ->distinct()
-                ->orderBy('channel')
-                ->pluck('channel');
-            $allowedChannelIds = $allowedChannels->map(fn ($id) => (string) $id)->all();
-            $allowedChannelNames = $allowedChannelIds;
             $channelId = (string) $request->input('channel');
-            $formatNames = static function (array $names): string {
-                $count = count($names);
-                if ($count === 0) {
-                    return '';
-                }
-                if ($count === 1) {
-                    return $names[0];
-                }
-                if ($count === 2) {
-                    return $names[0].' and '.$names[1];
+
+            // Validate channel exists in CouchDB with onboard_type = manual
+            try {
+                $doc = CouchDb::connection('cdb_master')->getDoc($channelId, 'channel_settings');
+                if (empty($doc)) {
+                    return response()->json([
+                        'code' => 400,
+                        'message' => 'channel not found in CouchDB',
+                    ], 400);
                 }
 
-                $last = array_pop($names);
-
-                return implode(', ', $names).' and '.$last;
-            };
-
-            if (! in_array($channelId, $allowedChannelIds, true)) {
+                $onboardType = $doc['onboard_setting']['onboard_type'] ?? null;
+                if ($onboardType !== 'manual') {
+                    return response()->json([
+                        'code' => 400,
+                        'message' => 'channel must have onboard_type = manual',
+                    ], 400);
+                }
+            } catch (\Exception $e) {
                 return response()->json([
                     'code' => 400,
-                    'message' => 'channel not found. only these channels can be created '.$formatNames($allowedChannelNames),
+                    'message' => 'channel not found in CouchDB',
                 ], 400);
             }
 
