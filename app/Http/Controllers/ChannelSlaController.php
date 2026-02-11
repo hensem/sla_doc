@@ -566,7 +566,7 @@ class ChannelSlaController extends ApplicationBaseController
 
             $data = [
                 'channel' => $channel,
-                'breach' => $breach,
+                'channel_sla' => $breach,
                 'sla_pic' => $slaPic,
                 'reminders' => $reminders,
             ];
