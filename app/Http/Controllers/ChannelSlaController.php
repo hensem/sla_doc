@@ -210,70 +210,72 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Get channel list request.');
 
         try {
-            // If parameter is provided, use onboard_type filter behavior.
-            if ($parameter !== null && $parameter !== '') {
-                $onboardType = $parameter;
-                if (! in_array($onboardType, ['direct', 'manual', 'api'])) {
-                    return response()->json([
-                        'code' => 400,
-                        'message' => 'onboard_type must be direct, manual or api',
-                    ], 400);
-                }
-
-                $docs = CouchDb::connection('cdb_master')->find(
-                    ['onboard_setting.onboard_type' => $onboardType],
-                    'channel_settings',
-                    ['fields' => ['_id', 'name']]
-                );
-
-                $result = [];
-                foreach ($docs as $doc) {
-                    $channelId = $doc['_id'] ?? null;
-                    if (! $channelId) {
-                        continue;
-                    }
-
-                    $result[] = [
-                        'id' => $channelId,
-                        'name' => $doc['name'] ?? $channelId,
-                    ];
-                }
-
-                usort($result, fn ($a, $b) => strcmp((string) $a['name'], (string) $b['name']));
-
-                $this->logResponse('Get channels by onboard type response.', $result);
-
-                return response()->json($result);
+            if (empty($parameter)) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'onboard_type is required',
+                ], 400);
             }
 
-            // If parameter is missing, get distinct channels from submissions
-            // then map id/name from channel_settings document by id.
-            $channels = \DB::connection('rds_eform')
-                ->table('channel_application_submission')
-                ->select('channel')
-                ->distinct()
-                ->orderBy('channel')
-                ->pluck('channel');
+            if (! in_array($parameter, ['direct', 'manual', 'api'])) {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'onboard_type must be direct, manual or api',
+                ], 400);
+            }
+
+            $docs = CouchDb::connection('cdb_master')->find(
+                ['onboard_setting.onboard_type' => $parameter],
+                'channel_settings',
+                ['fields' => ['_id', 'name']]
+            );
 
             $result = [];
-            foreach ($channels as $channelId) {
-                $name = $channelId;
-                try {
-                    $doc = CouchDb::connection('cdb_master')->getDoc($channelId, 'channel_settings');
-                    if (isset($doc['name']) && ! empty($doc['name'])) {
-                        $name = $doc['name'];
-                    }
-                } catch (\Exception $e) {
-                    // If channel settings not found, keep channel id as name
+            foreach ($docs as $doc) {
+                $channelId = $doc['_id'] ?? null;
+                if (! $channelId) {
+                    continue;
                 }
 
                 $result[] = [
                     'id' => $channelId,
-                    'name' => $name,
+                    'name' => $doc['name'] ?? $channelId,
                 ];
             }
 
-            $this->logResponse('Get distinct channels response.', $result);
+            // FIXME: Comment this when move to Production, or when CDB is fixed
+            if (in_array($parameter, ['direct', 'manual'])) {
+                $channels = \DB::connection('rds_eform')
+                    ->table('channel_application_submission')
+                    ->select('channel')
+                    ->distinct()
+                    ->orderBy('channel')
+                    ->pluck('channel');
+
+                $overrideResult = [];
+                foreach ($channels as $channelId) {
+                    $name = $channelId;
+                    try {
+                        $doc = CouchDb::connection('cdb_master')->getDoc($channelId, 'channel_settings');
+                        if (isset($doc['name']) && ! empty($doc['name'])) {
+                            $name = $doc['name'];
+                        }
+                    } catch (\Exception $e) {
+                        // If channel settings not found, keep channel id as name
+                    }
+
+                    $overrideResult[] = [
+                        'id' => $channelId,
+                        'name' => $name,
+                    ];
+                }
+
+                $result = $overrideResult;
+            } else {
+                usort($result, fn ($a, $b) => strcmp((string) $a['name'], (string) $b['name']));
+            }
+
+            $this->logResponse('Get channels by onboard type response.', $result);
 
             return response()->json($result);
 
