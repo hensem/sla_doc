@@ -113,19 +113,21 @@ class ChannelSlaController extends ApplicationBaseController
                 ], 404);
             }
 
-            // Check if changing to manual type
-            if ($request->type === 'manual' && $reminder->type !== 'manual') {
+            // Allow only one active manual reminder per channel.
+            // Deleted manual reminders should not block a new active one.
+            if ($request->type === 'manual') {
                 $existingManual = \DB::connection('rds_eform')
                     ->table('channel_reminders')
                     ->where('channel', $reminder->channel)
                     ->where('type', 'manual')
+                    ->where('status', 'active')
                     ->where('reminder_id', '!=', $request->reminder_id)
                     ->exists();
 
                 if ($existingManual) {
                     return response()->json([
                         'code' => 400,
-                        'message' => 'Channel already has a manual reminder',
+                        'message' => "Manual reminder for channel {$reminder->channel} already exists",
                     ], 400);
                 }
             }
