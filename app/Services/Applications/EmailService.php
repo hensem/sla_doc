@@ -42,7 +42,23 @@ class EmailService
                     ];
                 }
 
-                $originalEmails = array_map('trim', explode(',', $slaPic));
+                $parsedEmails = array_filter(array_map('trim', explode(',', $slaPic)), static fn ($email) => $email !== '');
+                $invalidEmails = array_values(array_filter($parsedEmails, static fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL) === false));
+                $originalEmails = array_values(array_filter($parsedEmails, static fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL) !== false));
+
+                if (! empty($invalidEmails)) {
+                    Log::warning('Invalid SLA_PIC email(s) found and excluded', [
+                        'channel' => $channel,
+                        'invalid_emails' => $invalidEmails,
+                    ]);
+                }
+
+                if (empty($originalEmails)) {
+                    return [
+                        'success' => false,
+                        'message' => "No valid SLA_PIC email found for channel '{$channel}'",
+                    ];
+                }
             } catch (\Exception $e) {
                 return [
                     'success' => false,
