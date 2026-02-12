@@ -85,6 +85,8 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Create channel SLA configuration request.');
 
         try {
+            $modifierEmail = $this->currentUserEmail($request);
+
             if (! $request->has('channel')) {
                 return $this->errorResponse('channel is required', 400);
             }
@@ -167,6 +169,7 @@ class ChannelSlaController extends ApplicationBaseController
                     'title' => $request->input('title'),
                     'subject' => $request->input('subject'),
                     'body' => $request->input('body'),
+                    'modified_by' => $modifierEmail,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ], 'reminder_id');
@@ -199,7 +202,8 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Update channel SLA configuration request.');
 
         try {
-            $required = ['reminder_id', 'type', 'reminder_days', 'title', 'subject', 'body', 'modified_by'];
+            $modifierEmail = $this->currentUserEmail($request);
+            $required = ['reminder_id', 'type', 'reminder_days', 'title', 'subject', 'body'];
             foreach ($required as $field) {
                 if (! $request->has($field)) {
                     return $this->errorResponse("{$field} is required", 400);
@@ -246,7 +250,7 @@ class ChannelSlaController extends ApplicationBaseController
                     'title' => $request->title,
                     'subject' => $request->subject,
                     'body' => $request->body,
-                    'modified_by' => $request->modified_by,
+                    'modified_by' => $modifierEmail,
                     'status' => 'active',
                     'updated_at' => now(),
                 ]);
@@ -443,7 +447,8 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Delete channel SLA configuration request.');
 
         try {
-            $required = ['reminder_id', 'modify_by'];
+            $modifierEmail = $this->currentUserEmail($request);
+            $required = ['reminder_id'];
             foreach ($required as $field) {
                 if (! $request->has($field)) {
                     return response()->json([
@@ -477,7 +482,7 @@ class ChannelSlaController extends ApplicationBaseController
                 ->where('reminder_id', $request->reminder_id)
                 ->update([
                     'status' => 'deleted',
-                    'modified_by' => $request->modify_by,
+                    'modified_by' => $modifierEmail,
                     'updated_at' => now(),
                 ]);
 
@@ -579,5 +584,10 @@ class ChannelSlaController extends ApplicationBaseController
     private function errorResponse(string $message, int $statusCode = 400, $body = null): JsonResponse
     {
         return response()->json($this->formatResponseBody($body, $message, 'ERROR'), $statusCode);
+    }
+
+    private function currentUserEmail(Request $request): string
+    {
+        return (string) ($request->user()?->email ?? auth()->user()?->email ?? 'system');
     }
 }
