@@ -155,7 +155,6 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::get('/get_channel/{parameter?}', [ChannelSlaController::class, 'getChannel']);
             Route::post('/create_sla_reminder', [ChannelSlaController::class, 'create']);
             Route::post('/update_sla_reminder', [ChannelSlaController::class, 'update']);
-            Route::post('/delete_channel_sla', [ChannelSlaController::class, 'delete']);
             Route::post('/delete_sla_reminder', [ChannelSlaController::class, 'delete']);
             Route::get('/get_sla_reminder/{reminder_id?}', [ChannelSlaController::class, 'getReminderEmail']);
 

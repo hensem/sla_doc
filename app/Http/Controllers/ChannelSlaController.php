@@ -86,10 +86,7 @@ class ChannelSlaController extends ApplicationBaseController
 
         try {
             if (! $request->has('channel')) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'channel is required',
-                ], 400);
+                return $this->errorResponse('channel is required', 400);
             }
 
             $channelId = (string) $request->input('channel');
@@ -98,90 +95,51 @@ class ChannelSlaController extends ApplicationBaseController
             try {
                 $doc = CouchDb::connection('cdb_master')->getDoc($channelId, 'channel_settings');
                 if (empty($doc)) {
-                    return response()->json([
-                        'code' => 400,
-                        'message' => 'channel not found in CouchDB',
-                    ], 400);
+                    return $this->errorResponse('channel not found in CouchDB', 400);
                 }
 
                 $onboardType = $doc['onboard_setting']['onboard_type'] ?? null;
                 if ($onboardType !== 'manual') {
-                    return response()->json([
-                        'code' => 400,
-                        'message' => 'channel must have onboard_type = manual',
-                    ], 400);
+                    return $this->errorResponse('channel must have onboard_type = manual', 400);
                 }
             } catch (\Exception $e) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'channel not found in CouchDB',
-                ], 400);
+                return $this->errorResponse('channel not found in CouchDB', 400);
             }
 
             if (! $request->has('type')) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'type is required',
-                ], 400);
+                return $this->errorResponse('type is required', 400);
             }
             if (! in_array($request->input('type'), ['cron', 'manual'], true)) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'type must be cron or manual',
-                ], 400);
+                return $this->errorResponse('type must be cron or manual', 400);
             }
 
             if (! $request->has('reminder_days')) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'reminder_days is required',
-                ], 400);
+                return $this->errorResponse('reminder_days is required', 400);
             }
             $reminderDays = filter_var($request->input('reminder_days'), FILTER_VALIDATE_INT);
             if ($reminderDays === false || $reminderDays <= 0) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'reminder_days must be integer greater than 0',
-                ], 400);
+                return $this->errorResponse('reminder_days must be integer greater than 0', 400);
             }
 
             if (! $request->has('title')) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'title is required',
-                ], 400);
+                return $this->errorResponse('title is required', 400);
             }
             if (! is_string($request->input('title')) || trim($request->input('title')) === '') {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'title must be a string',
-                ], 400);
+                return $this->errorResponse('title must be a string', 400);
             }
 
             if (! $request->has('subject')) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'subject is required',
-                ], 400);
+                return $this->errorResponse('subject is required', 400);
             }
             if (! is_string($request->input('subject')) || trim($request->input('subject')) === '') {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'subject must be a string',
-                ], 400);
+                return $this->errorResponse('subject must be a string', 400);
             }
 
             if (! $request->has('body')) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'body is required',
-                ], 400);
+                return $this->errorResponse('body is required', 400);
             }
             if (! is_string($request->input('body')) || trim($request->input('body')) === '') {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'body must be a string',
-                ], 400);
+                return $this->errorResponse('body must be a string', 400);
             }
 
             $channelCode = $channelId;
@@ -195,10 +153,7 @@ class ChannelSlaController extends ApplicationBaseController
                     ->exists();
 
                 if ($hasActiveManual) {
-                    return response()->json([
-                        'code' => 400,
-                        'message' => 'only 1 reminder of type manual is allow for each channel',
-                    ], 400);
+                    return $this->errorResponse('only 1 reminder of type manual is allow for each channel', 400);
                 }
             }
 
@@ -216,15 +171,9 @@ class ChannelSlaController extends ApplicationBaseController
                     'updated_at' => now(),
                 ], 'reminder_id');
 
-            $response = [
-                'data' => [
-                    'code' => 'SUCCESS',
-                    'message' => 'Success.',
-                    'body' => [
-                        'reminder_id' => $newReminderId,
-                    ],
-                ],
-            ];
+            $response = $this->formatResponseBody([
+                'reminder_id' => $newReminderId,
+            ]);
 
             $this->logResponse('Create channel SLA configuration response.', $response);
 
@@ -238,10 +187,7 @@ class ChannelSlaController extends ApplicationBaseController
                 'line' => $e->getLine(),
             ]);
 
-            return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while creating channel SLA configuration.',
-            ], 500);
+            return $this->errorResponse('An error occurred while creating channel SLA configuration.', 500);
         }
     }
 
@@ -256,18 +202,12 @@ class ChannelSlaController extends ApplicationBaseController
             $required = ['reminder_id', 'type', 'reminder_days', 'title', 'subject', 'body', 'modified_by'];
             foreach ($required as $field) {
                 if (! $request->has($field)) {
-                    return response()->json([
-                        'code' => 400,
-                        'message' => "{$field} is required",
-                    ], 400);
+                    return $this->errorResponse("{$field} is required", 400);
                 }
             }
 
             if (! in_array($request->type, ['cron', 'manual'])) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'type must be cron or manual',
-                ], 400);
+                return $this->errorResponse('type must be cron or manual', 400);
             }
 
             $reminder = \DB::connection('rds_eform')
@@ -276,10 +216,7 @@ class ChannelSlaController extends ApplicationBaseController
                 ->first();
 
             if (! $reminder) {
-                return response()->json([
-                    'code' => 404,
-                    'message' => 'Reminder not found',
-                ], 404);
+                return $this->errorResponse('Reminder not found', 404);
             }
 
             // Allow only one active manual reminder per channel.
@@ -294,10 +231,7 @@ class ChannelSlaController extends ApplicationBaseController
                     ->exists();
 
                 if ($existingManual) {
-                    return response()->json([
-                        'code' => 400,
-                        'message' => "Manual reminder for channel {$reminder->channel} already exists",
-                    ], 400);
+                    return $this->errorResponse("Manual reminder for channel {$reminder->channel} already exists", 400);
                 }
             }
 
@@ -317,15 +251,9 @@ class ChannelSlaController extends ApplicationBaseController
                     'updated_at' => now(),
                 ]);
 
-            $response = [
-                'data' => [
-                    'code' => 'SUCCESS',
-                    'message' => 'Success.',
-                    'body' => [
-                        'reminder_id' => (int) $request->reminder_id,
-                    ],
-                ],
-            ];
+            $response = $this->formatResponseBody([
+                'reminder_id' => (int) $request->reminder_id,
+            ]);
 
             $this->logResponse('Update channel SLA configuration response.', $response);
 
@@ -339,10 +267,7 @@ class ChannelSlaController extends ApplicationBaseController
                 'line' => $e->getLine(),
             ]);
 
-            return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while updating channel SLA configuration.',
-            ], 500);
+            return $this->errorResponse('An error occurred while updating channel SLA configuration.', 500);
         }
     }
 
@@ -355,17 +280,11 @@ class ChannelSlaController extends ApplicationBaseController
 
         try {
             if (empty($parameter)) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'onboard_type is required',
-                ], 400);
+                return $this->errorResponse('onboard_type is required', 400);
             }
 
             if (! in_array($parameter, ['direct', 'manual', 'api'])) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'onboard_type must be direct, manual or api',
-                ], 400);
+                return $this->errorResponse('onboard_type must be direct, manual or api', 400);
             }
 
             $docs = CouchDb::connection('cdb_master')->find(
@@ -391,9 +310,10 @@ class ChannelSlaController extends ApplicationBaseController
 
             usort($result, fn ($a, $b) => strcmp((string) $a['channel_title'], (string) $b['channel_title']));
 
-            $this->logResponse('Get channels by onboard type response.', $result);
+            $response = $this->formatResponseBody($result);
+            $this->logResponse('Get channels by onboard type response.', $response);
 
-            return response()->json($result);
+            return response()->json($response);
 
         } catch (\Exception $e) {
             $this->logError($request, 'Error fetching channel list', [
@@ -403,10 +323,7 @@ class ChannelSlaController extends ApplicationBaseController
                 'line' => $e->getLine(),
             ]);
 
-            return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while fetching channels.',
-            ], 500);
+            return $this->errorResponse('An error occurred while fetching channels.', 500);
         }
     }
 
@@ -424,10 +341,7 @@ class ChannelSlaController extends ApplicationBaseController
             // Validate channel parameter is present
             $channel = $channel ?? $request->input('channel');
             if (empty($channel)) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'Channel parameter is required',
-                ], 400);
+                return $this->errorResponse('Channel parameter is required', 400);
             }
 
             // Get breach value and SLA_PIC from CouchDB channel_settings document
@@ -475,10 +389,7 @@ class ChannelSlaController extends ApplicationBaseController
                     'exception' => $e->getMessage(),
                 ]);
 
-                return response()->json([
-                    'code' => 404,
-                    'message' => 'channel not found',
-                ], 404);
+                return $this->errorResponse('channel not found', 404);
             } catch (CouchException $e) {
                 throw $e;
             }
@@ -507,9 +418,10 @@ class ChannelSlaController extends ApplicationBaseController
                 'reminders' => $reminders,
             ];
 
-            $this->logResponse('Get channel SLA new response.', $data);
+            $response = $this->formatResponseBody($data);
+            $this->logResponse('Get channel SLA new response.', $response);
 
-            return response()->json($data);
+            return response()->json($response);
 
         } catch (\Exception $e) {
             $this->logError($request, 'Error fetching channel SLA', [
@@ -519,10 +431,7 @@ class ChannelSlaController extends ApplicationBaseController
                 'line' => $e->getLine(),
             ]);
 
-            return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while fetching channel SLA.',
-            ], 500);
+            return $this->errorResponse('An error occurred while fetching channel SLA.', 500);
         }
     }
 
@@ -617,10 +526,7 @@ class ChannelSlaController extends ApplicationBaseController
 
         try {
             if (! $reminderId) {
-                return response()->json([
-                    'code' => 404,
-                    'message' => 'Reminder not found',
-                ], 404);
+                return $this->errorResponse('Reminder not found', 404);
             }
 
             $reminder = \DB::connection('rds_eform')
@@ -629,10 +535,7 @@ class ChannelSlaController extends ApplicationBaseController
                 ->first();
 
             if (! $reminder) {
-                return response()->json([
-                    'code' => 404,
-                    'message' => 'Reminder not found',
-                ], 404);
+                return $this->errorResponse('Reminder not found', 404);
             }
 
             $data = [
@@ -645,9 +548,10 @@ class ChannelSlaController extends ApplicationBaseController
                 'body' => $reminder->body,
             ];
 
-            $this->logResponse('Get reminder email response.', $data);
+            $response = $this->formatResponseBody($data);
+            $this->logResponse('Get reminder email response.', $response);
 
-            return response()->json($data);
+            return response()->json($response);
 
         } catch (\Exception $e) {
             $this->logError($request, 'Error fetching reminder email', [
@@ -657,10 +561,23 @@ class ChannelSlaController extends ApplicationBaseController
                 'line' => $e->getLine(),
             ]);
 
-            return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while fetching reminder email.',
-            ], 500);
+            return $this->errorResponse('An error occurred while fetching reminder email.', 500);
         }
+    }
+
+    private function formatResponseBody($body = null, string $message = 'Success.', string $code = 'SUCCESS'): array
+    {
+        return [
+            'data' => [
+                'code' => $code,
+                'message' => $message,
+                'body' => $body ?? new \stdClass,
+            ],
+        ];
+    }
+
+    private function errorResponse(string $message, int $statusCode = 400, $body = null): JsonResponse
+    {
+        return response()->json($this->formatResponseBody($body, $message, 'ERROR'), $statusCode);
     }
 }

@@ -79,15 +79,30 @@ class ChannelOnBoardController extends ApplicationBaseController
             $submission_batch = $request->input('submission_batch');
             if (empty($submission_batch)) {
                 return response()->json([
-                    'code' => 400,
-                    'message' => 'submission_batch is required',
+                    'data' => [
+                        'code' => 'ERROR',
+                        'message' => 'submission_batch is required',
+                        'body' => new \stdClass,
+                    ],
                 ], 400);
             }
 
             $data = $this->channelOnBoardSvc->sendUrgentReminder($submission_batch);
-            $this->logResponse('Send urgent reminder response.', $data);
+            $statusCode = (int) ($data['code'] ?? 200);
+            $message = (string) ($data['message'] ?? 'Success.');
+            unset($data['code'], $data['message']);
 
-            return response()->json($data, $data['code']);
+            $response = [
+                'data' => [
+                    'code' => $statusCode >= 400 ? 'ERROR' : 'SUCCESS',
+                    'message' => $message,
+                    'body' => empty($data) ? new \stdClass : $data,
+                ],
+            ];
+
+            $this->logResponse('Send urgent reminder response.', $response);
+
+            return response()->json($response, $statusCode);
         } catch (Exception $e) {
             $this->logError($request, 'Error sending urgent reminder', [
                 'exception' => $e->getMessage(),
@@ -97,8 +112,11 @@ class ChannelOnBoardController extends ApplicationBaseController
             ]);
 
             return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while sending urgent reminder.',
+                'data' => [
+                    'code' => 'ERROR',
+                    'message' => 'An error occurred while sending urgent reminder.',
+                    'body' => new \stdClass,
+                ],
             ], 500);
         }
     }
