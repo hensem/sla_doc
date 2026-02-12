@@ -161,7 +161,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ], 404);
             }
 
-            \Log::info('Processing submission data');
+            \Log::debug('Processing submission data');
 
             $rawSubmissionData = $submission->getRawOriginal('submission_app_data');
             $submissionData = $rawSubmissionData;
@@ -219,7 +219,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             ];
 
             $this->logResponse('Exporting submission data', ['filename' => $filename, 'records' => count($submissionData)]);
-            \Log::info('Starting CSV stream', ['filename' => $filename]);
+            \Log::debug('Starting CSV stream', ['filename' => $filename]);
 
             return response()->stream(function () use ($submissionData) {
                 $handle = fopen('php://output', 'w');
