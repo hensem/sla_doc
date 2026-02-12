@@ -6,6 +6,8 @@ use App\Facades\CouchDb;
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Http\Requests\ChannelSla\CreateChannelSlaRequest;
 use App\Http\Requests\ChannelSla\DeleteChannelSlaRequest;
+use App\Http\Requests\ChannelSla\GetChannelRequest;
+use App\Http\Requests\ChannelSla\GetChannelSlaRequest;
 use App\Http\Requests\ChannelSla\GetChannelSlaDetailRequest;
 use App\Http\Requests\ChannelSla\UpdateChannelSlaRequest;
 use App\Models\EForm\Channel;
@@ -236,18 +238,12 @@ class ChannelSlaController extends ApplicationBaseController
     /**
      * Get channels either by onboard type or from submission channels list
      */
-    public function getChannel(Request $request, ?string $parameter = null): JsonResponse
+    public function getChannel(GetChannelRequest $request): JsonResponse
     {
         $this->logRequest($request, 'Get channel list request.');
 
         try {
-            if (empty($parameter)) {
-                return $this->errorResponse('onboard_type is required', 400);
-            }
-
-            if (! in_array($parameter, ['direct', 'manual', 'api'])) {
-                return $this->errorResponse('onboard_type must be direct, manual or api', 400);
-            }
+            $parameter = (string) $request->validated('onboard_type');
 
             $docs = CouchDb::connection('cdb_master')->find(
                 ['onboard_setting.onboard_type' => $parameter],
@@ -295,16 +291,12 @@ class ChannelSlaController extends ApplicationBaseController
      * @param Request $request
      * @return JsonResponse
      */
-    public function getChannelSla(Request $request, ?string $channel = null): JsonResponse
+    public function getChannelSla(GetChannelSlaRequest $request): JsonResponse
     {
         $this->logRequest($request, 'Get channel SLA new request.');
 
         try {
-            // Validate channel parameter is present
-            $channel = $channel ?? $request->input('channel');
-            if (empty($channel)) {
-                return $this->errorResponse('Channel parameter is required', 400);
-            }
+            $channel = (string) $request->validated('channel');
 
             // Get breach value and SLA_PIC from CouchDB channel_settings document
             $breach = null;
