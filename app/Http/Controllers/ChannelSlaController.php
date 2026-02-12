@@ -10,7 +10,6 @@ use App\Http\Requests\ChannelSla\GetChannelRequest;
 use App\Http\Requests\ChannelSla\GetChannelSlaDetailRequest;
 use App\Http\Requests\ChannelSla\GetChannelSlaRequest;
 use App\Http\Requests\ChannelSla\UpdateChannelSlaRequest;
-use App\Models\EForm\Channel;
 use App\Models\EForm\ChannelReminder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,68 +22,6 @@ use stdClass;
  */
 class ChannelSlaController extends ApplicationBaseController
 {
-    /**
-     * Get channel SLA configuration
-     */
-    public function show(Request $request): JsonResponse
-    {
-        $this->logRequest($request, 'Get channel SLA configuration request.');
-
-        try {
-            // Validate channel_id or channel is present
-            if (! $request->has('channel_id') && ! $request->has('channel')) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'Either channel_id or channel is required',
-                ], 400);
-            }
-
-            // Get channel record
-            $channelRecord = $request->has('channel_id')
-                ? Channel::where('channel_id', $request->channel_id)->first()
-                : Channel::where('code', $request->channel)->first();
-
-            if (! $channelRecord) {
-                return response()->json([
-                    'code' => 404,
-                    'message' => 'Channel not found',
-                ], 404);
-            }
-
-            $reminders = ChannelReminder::where('channel', $channelRecord->code)->get();
-
-            $data = [
-                'channel' => $channelRecord->code,
-                'channel_id' => $channelRecord->channel_id,
-                'breach' => $channelRecord->breached_days,
-            ];
-
-            // Add reminder data for each type
-            foreach ($reminders as $reminder) {
-                $data[$reminder->type.'_timeline'] = $reminder->reminder_days;
-                $data[$reminder->type.'_subject'] = $reminder->subject;
-                $data[$reminder->type.'_body'] = str_replace('\n', "\n", $reminder->body ?? '');
-            }
-
-            $this->logResponse('Get channel SLA configuration response.', $data);
-
-            return response()->json($data);
-
-        } catch (\Exception $e) {
-            $this->logError($request, 'Error fetching channel SLA configuration', [
-                'exception' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ]);
-
-            return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while fetching channel SLA configuration.',
-            ], 500);
-        }
-    }
-
     /**
      * Update channel SLA configuration
      */
