@@ -35,7 +35,7 @@ class EmailService
 
             return [
                 'success' => false,
-                'message' => 'Failed to send email: '.$e->getMessage(),
+                'message' => 'Failed to send email.',
             ];
         }
     }
@@ -99,9 +99,15 @@ class EmailService
                 'emails' => $validEmails,
             ];
         } catch (\Exception $e) {
+            Log::error('Failed to resolve SLA recipient emails', [
+                'channel' => $channel,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
             return [
                 'success' => false,
-                'message' => "Channel '{$channel}' not found in CouchDB: {$e->getMessage()}",
+                'message' => 'Unable to retrieve SLA recipient emails.',
             ];
         }
     }
