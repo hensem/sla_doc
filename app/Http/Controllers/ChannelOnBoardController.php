@@ -125,8 +125,7 @@ class ChannelOnBoardController extends ApplicationBaseController
 
             \Log::info('Querying database for submission', ['batch' => $submissionBatch]);
             
-            $submission = \DB::connection('rds_eform')
-                ->table('channel_application_submission')
+            $submission = \App\Models\EForm\ChannelApplicationSubmission::query()
                 ->where('submission_id', $submissionBatch)
                 ->first();
 
@@ -140,7 +139,12 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ], 404);
             }
 
-            if (empty($submission->submission_app_data)) {
+            \Log::info('Processing submission data');
+            
+            $rawSubmissionData = $submission->getRawOriginal('submission_app_data');
+            $submissionData = $rawSubmissionData;
+
+            if ($rawSubmissionData === null || $rawSubmissionData === '') {
                 \Log::error('Empty submission_app_data');
                 $this->logError($request, 'Empty submission_app_data', ['submission_batch' => $submissionBatch]);
                 return response()->json([
@@ -149,10 +153,27 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ], 400);
             }
 
-            \Log::info('Decoding JSON data');
-            $submissionData = json_decode($submission->submission_app_data, true);
-            
-            if (!$submissionData || !is_array($submissionData)) {
+            if (is_array($submission->submission_app_data)) {
+                $submissionData = $submission->submission_app_data;
+            }
+
+            if (is_string($submissionData)) {
+                $decodedData = json_decode($submissionData, true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $submissionData = $decodedData;
+                } else {
+                    // Handle over-escaped JSON payloads, e.g. [[\"a\"]]
+                    $normalizedData = stripslashes($submissionData);
+                    $decodedNormalizedData = json_decode($normalizedData, true);
+                    if (json_last_error() === JSON_ERROR_NONE) {
+                        $submissionData = $decodedNormalizedData;
+                    }
+                }
+            } elseif ($submissionData instanceof \stdClass) {
+                $submissionData = (array) $submissionData;
+            }
+
+            if (! is_array($submissionData) || empty($submissionData)) {
                 $this->logError($request, 'Invalid submission data', [
                     'submission_batch' => $submissionBatch,
                     'data_type' => gettype($submissionData),

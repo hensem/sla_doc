@@ -611,61 +611,6 @@ class ChannelSlaController extends ApplicationBaseController
     /**
      * Get reminder email details
      */
-    public function getChannelSlaDetail(Request $request): JsonResponse
-    {
-        $this->logRequest($request, 'Get channel SLA detail request.');
-
-        try {
-            if (! $request->has('reminder_id')) {
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'reminder_id is required',
-                ], 400);
-            }
-
-            $reminder = \DB::connection('rds_eform')
-                ->table('channel_reminders')
-                ->where('reminder_id', $request->reminder_id)
-                ->first();
-
-            if (! $reminder) {
-                return response()->json([
-                    'code' => 404,
-                    'message' => 'Reminder not found',
-                ], 404);
-            }
-
-            $data = [
-                'reminder_id' => $reminder->reminder_id,
-                'type' => $reminder->type,
-                'reminder_days' => $reminder->reminder_days,
-                'title' => $reminder->title,
-                'subject' => $reminder->subject,
-                'body' => $reminder->body,
-            ];
-
-            $this->logResponse('Get channel SLA detail response.', $data);
-
-            return response()->json($data);
-
-        } catch (\Exception $e) {
-            $this->logError($request, 'Error fetching channel SLA detail', [
-                'exception' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ]);
-
-            return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while fetching channel SLA detail.',
-            ], 500);
-        }
-    }
-
-    /**
-     * Get reminder email details
-     */
     public function getReminderEmail(Request $request, $reminderId = null): JsonResponse
     {
         $this->logRequest($request, 'Get reminder email request.');
