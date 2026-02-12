@@ -156,7 +156,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::post('/create_sla_reminder', [ChannelSlaController::class, 'create']);
             Route::post('/update_sla_reminder', [ChannelSlaController::class, 'update']);
             Route::post('/delete_sla_reminder', [ChannelSlaController::class, 'delete']);
-            Route::get('/get_sla_reminder/{reminder_id?}', [ChannelSlaController::class, 'getReminderEmail']);
+            Route::get('/get_sla_reminder/{reminder_id}', [ChannelSlaController::class, 'getReminderEmail']);
 
             // 4.0 Submission Data Export
             Route::get('/get_submission_data/{submission_batch}', [ChannelOnBoardController::class, 'exportSubmissionData']);
