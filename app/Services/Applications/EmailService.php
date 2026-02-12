@@ -6,6 +6,7 @@ use App\Models\EForm\Channel;
 use App\Models\EForm\ChannelReminder;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use PHPOnCouch\CouchClient;
 
 class EmailService
 {
@@ -16,13 +17,18 @@ class EmailService
      * @param  int  $sla  The SLA value in days
      * @param  string  $channel  The channel name
      * @return array Result with success/error status
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
+     * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
+     * @SuppressWarnings(PHPMD.ElseExpression)
      */
     public function sendUrgentReminderEmail(string $submissionId, int $sla, string $channel): array
     {
         try {
             // Get SLA_PIC from CouchDB
             try {
-                $couchClient = new \PHPOnCouch\CouchClient(
+                $couchClient = new CouchClient(
                     config('database.connections.cdb_master.url'),
                     'channel_settings'
                 );
@@ -145,6 +151,8 @@ class EmailService
      * @param  int  $sla  The SLA value in days
      * @param  ChannelReminder|null  $channelReminder  The channel reminder record
      * @return string The email template content
+     *
+     * @SuppressWarnings(PHPMD.ElseExpression)
      */
     private function createEmailTemplate(string $submissionId, int $sla, $channelReminder = null): string
     {

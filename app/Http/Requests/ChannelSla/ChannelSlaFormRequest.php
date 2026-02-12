@@ -2,9 +2,10 @@
 
 namespace App\Http\Requests\ChannelSla;
 
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Contracts\Validation\Validator;
+use stdClass;
 
 abstract class ChannelSlaFormRequest extends FormRequest
 {
@@ -21,9 +22,8 @@ abstract class ChannelSlaFormRequest extends FormRequest
             'data' => [
                 'code' => 'ERROR',
                 'message' => $message,
-                'body' => new \stdClass,
+                'body' => new stdClass,
             ],
         ], 400));
     }
 }
-

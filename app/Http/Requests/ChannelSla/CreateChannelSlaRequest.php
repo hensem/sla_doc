@@ -36,4 +36,3 @@ class CreateChannelSlaRequest extends ChannelSlaFormRequest
         ];
     }
 }
-

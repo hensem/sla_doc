@@ -376,16 +376,14 @@ class ChannelOnBoardService
     /**
      * Send urgent reminder email for a submission batch
      *
-     * @param  string  $submission_batch  The submission batch identifier.
+     * @param  string  $submissionBatch  The submission batch identifier.
      * @return array The response with success or error message.
      *
      * @throws \Exception If an error occurs during processing.
      */
-    public function sendUrgentReminder(string $submission_batch): array
+    public function sendUrgentReminder(string $submissionBatch): array
     {
         try {
-            $submissionBatch = $submission_batch;
-
             if (! $submissionBatch) {
                 return [
                     'code' => 400,
@@ -417,26 +415,26 @@ class ChannelOnBoardService
             // Send email
             $emailResult = $this->emailService->sendUrgentReminderEmail($submissionBatch, $sla, $submission->channel);
 
-            if ($emailResult['success']) {
-                return [
-                    'code' => 200,
-                    'message' => $emailResult['message'],
-                    'submission_batch' => $submissionBatch,
-                    'sla' => $sla,
-                    'channel' => $submission->channel,
-                    'recipients' => $emailResult['recipients'],
-                ];
-            } else {
+            if (! $emailResult['success']) {
                 return [
                     'code' => 400,
                     'message' => $emailResult['message'],
                 ];
             }
+
+            return [
+                'code' => 200,
+                'message' => $emailResult['message'],
+                'submission_batch' => $submissionBatch,
+                'sla' => $sla,
+                'channel' => $submission->channel,
+                'recipients' => $emailResult['recipients'],
+            ];
         } catch (\Exception $e) {
             \Log::error('Error in sendUrgentReminder', [
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
-                'submission_batch' => $submission_batch,
+                'submission_batch' => $submissionBatch,
             ]);
             throw $e;
         }
@@ -450,12 +448,12 @@ class ChannelOnBoardService
      */
     private function calculateSla(ChannelApplicationSubmission $submission): int
     {
-        if ($submission->last_reply_date) {
-            // If last_reply_date is not null, calculate difference between last_reply_date and submission_date
-            return (int) floor($submission->submission_date->diffInDays($submission->last_reply_date, false));
-        } else {
+        if (! $submission->last_reply_date) {
             // If last_reply_date is null, calculate difference between today and submission_date
             return (int) floor($submission->submission_date->diffInDays(Carbon::now(), false));
         }
+
+        // If last_reply_date is not null, calculate difference between last_reply_date and submission_date
+        return (int) floor($submission->submission_date->diffInDays($submission->last_reply_date, false));
     }
 }

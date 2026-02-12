@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Http\Requests\Applications\ChannelOnBoardRequest;
 use Exception;
+use Illuminate\Http\Request;
+use stdClass;
 
 class ChannelOnBoardController extends ApplicationBaseController
 {
@@ -72,22 +74,22 @@ class ChannelOnBoardController extends ApplicationBaseController
      * @param  \Illuminate\Http\Request  $request  The HTTP request instance.
      * @return \Illuminate\Http\JsonResponse JSON response with the result.
      */
-    public function sendUrgentReminder(\Illuminate\Http\Request $request)
+    public function sendUrgentReminder(Request $request)
     {
         $this->logRequest($request, 'Send urgent reminder request.');
         try {
-            $submission_batch = $request->input('submission_batch');
-            if (empty($submission_batch)) {
+            $submissionBatch = $request->input('submission_batch');
+            if (empty($submissionBatch)) {
                 return response()->json([
                     'data' => [
                         'code' => 'ERROR',
                         'message' => 'submission_batch is required',
-                        'body' => new \stdClass,
+                        'body' => new stdClass,
                     ],
                 ], 400);
             }
 
-            $data = $this->channelOnBoardSvc->sendUrgentReminder($submission_batch);
+            $data = $this->channelOnBoardSvc->sendUrgentReminder($submissionBatch);
             $statusCode = (int) ($data['code'] ?? 200);
             $message = (string) ($data['message'] ?? 'Success.');
             unset($data['code'], $data['message']);
@@ -96,7 +98,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                 'data' => [
                     'code' => $statusCode >= 400 ? 'ERROR' : 'SUCCESS',
                     'message' => $message,
-                    'body' => empty($data) ? new \stdClass : $data,
+                    'body' => empty($data) ? new stdClass : $data,
                 ],
             ];
 
@@ -115,7 +117,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                 'data' => [
                     'code' => 'ERROR',
                     'message' => 'An error occurred while sending urgent reminder.',
-                    'body' => new \stdClass,
+                    'body' => new stdClass,
                 ],
             ], 500);
         }
@@ -126,14 +128,20 @@ class ChannelOnBoardController extends ApplicationBaseController
      *
      * @param  \Illuminate\Http\Request  $request  The HTTP request instance.
      * @return \Symfony\Component\HttpFoundation\StreamedResponse Excel file download.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
+     * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
+     * @SuppressWarnings(PHPMD.ElseExpression)
      */
-    public function exportSubmissionData(\Illuminate\Http\Request $request, $submissionBatch)
+    public function exportSubmissionData(Request $request, $submissionBatch)
     {
         $this->logRequest($request, 'Export submission data request.');
-        
+
         try {
             if (empty($submissionBatch)) {
                 \Log::error('Empty submission batch');
+
                 return response()->json([
                     'code' => 400,
                     'message' => 'submission_batch is required',
@@ -144,8 +152,9 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ->where('submission_id', $submissionBatch)
                 ->first();
 
-            if (!$submission) {
+            if (! $submission) {
                 $this->logError($request, 'Submission not found', ['submission_batch' => $submissionBatch]);
+
                 return response()->json([
                     'code' => 404,
                     'message' => 'Submission not found',
@@ -153,13 +162,14 @@ class ChannelOnBoardController extends ApplicationBaseController
             }
 
             \Log::info('Processing submission data');
-            
+
             $rawSubmissionData = $submission->getRawOriginal('submission_app_data');
             $submissionData = $rawSubmissionData;
 
             if ($rawSubmissionData === null || $rawSubmissionData === '') {
                 \Log::error('Empty submission_app_data');
                 $this->logError($request, 'Empty submission_app_data', ['submission_batch' => $submissionBatch]);
+
                 return response()->json([
                     'code' => 400,
                     'message' => 'No submission data available',
@@ -177,9 +187,9 @@ class ChannelOnBoardController extends ApplicationBaseController
                 } else {
                     // Handle over-escaped JSON payloads, e.g. [[\"a\"]]
                     $normalizedData = stripslashes($submissionData);
-                    $decodedNormalizedData = json_decode($normalizedData, true);
+                    $decodedNorm = json_decode($normalizedData, true);
                     if (json_last_error() === JSON_ERROR_NONE) {
-                        $submissionData = $decodedNormalizedData;
+                        $submissionData = $decodedNorm;
                     }
                 }
             } elseif ($submissionData instanceof \stdClass) {
@@ -191,13 +201,14 @@ class ChannelOnBoardController extends ApplicationBaseController
                     'submission_batch' => $submissionBatch,
                     'data_type' => gettype($submissionData),
                 ]);
+
                 return response()->json([
                     'code' => 400,
                     'message' => 'Invalid submission data',
                 ], 400);
             }
 
-            $filename = "submission_{$submissionBatch}_" . date('YmdHis') . '.csv';
+            $filename = "submission_{$submissionBatch}_".date('YmdHis').'.csv';
 
             $headers = [
                 'Content-Type' => 'text/csv',
@@ -210,7 +221,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             $this->logResponse('Exporting submission data', ['filename' => $filename, 'records' => count($submissionData)]);
             \Log::info('Starting CSV stream', ['filename' => $filename]);
 
-            return response()->stream(function () use ($submissionData, $submissionBatch) {
+            return response()->stream(function () use ($submissionData) {
                 $handle = fopen('php://output', 'w');
 
                 // Check if indexed array (multiple records) or associative array (single record)

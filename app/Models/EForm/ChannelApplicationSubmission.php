@@ -72,10 +72,10 @@ class ChannelApplicationSubmission extends Model
             return null;
         }
 
-        if ($this->last_reply_date) {
-            return (int) floor($this->submission_date->diffInDays($this->last_reply_date, false));
-        } else {
+        if (! $this->last_reply_date) {
             return (int) floor($this->submission_date->diffInDays(\Carbon\Carbon::now(), false));
         }
+
+        return (int) floor($this->submission_date->diffInDays($this->last_reply_date, false));
     }
 }

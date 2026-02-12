@@ -12,7 +12,6 @@ use App\Http\Controllers\Applications\VerificationController;
 use App\Http\Controllers\BaseControllers\AuthController;
 use App\Http\Controllers\ChannelOnBoardController;
 use App\Http\Controllers\ChannelSlaController;
-use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FallbackController;
 use App\Http\Controllers\ManualChannelTriggerController;
 use App\Http\Controllers\ReviewComment\ReviewCommentController;
@@ -169,8 +168,6 @@ Route::middleware(['request.addRequestID'])->group(function () {
             });
         });
 
-        // dashboard route
-        Route::post('/dashboard_summary', [DashboardController::class, 'dashboardSummary']);
     });
 });
 

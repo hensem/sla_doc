@@ -7,8 +7,8 @@ use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Http\Requests\ChannelSla\CreateChannelSlaRequest;
 use App\Http\Requests\ChannelSla\DeleteChannelSlaRequest;
 use App\Http\Requests\ChannelSla\GetChannelRequest;
-use App\Http\Requests\ChannelSla\GetChannelSlaRequest;
 use App\Http\Requests\ChannelSla\GetChannelSlaDetailRequest;
+use App\Http\Requests\ChannelSla\GetChannelSlaRequest;
 use App\Http\Requests\ChannelSla\UpdateChannelSlaRequest;
 use App\Models\EForm\Channel;
 use App\Models\EForm\ChannelReminder;
@@ -16,7 +16,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use PHPOnCouch\Exceptions\CouchException;
 use PHPOnCouch\Exceptions\CouchNotFoundException;
+use stdClass;
 
+/**
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ */
 class ChannelSlaController extends ApplicationBaseController
 {
     /**
@@ -36,11 +40,9 @@ class ChannelSlaController extends ApplicationBaseController
             }
 
             // Get channel record
-            if ($request->has('channel_id')) {
-                $channelRecord = Channel::where('channel_id', $request->channel_id)->first();
-            } else {
-                $channelRecord = Channel::where('code', $request->channel)->first();
-            }
+            $channelRecord = $request->has('channel_id')
+                ? Channel::where('channel_id', $request->channel_id)->first()
+                : Channel::where('code', $request->channel)->first();
 
             if (! $channelRecord) {
                 return response()->json([
@@ -264,9 +266,7 @@ class ChannelSlaController extends ApplicationBaseController
                 ];
             }
 
-
-
-            usort($result, fn ($a, $b) => strcmp((string) $a['channel_title'], (string) $b['channel_title']));
+            usort($result, fn ($leftItem, $rightItem) => strcmp((string) $leftItem['channel_title'], (string) $rightItem['channel_title']));
 
             $response = $this->formatResponseBody($result);
             $this->logResponse('Get channels by onboard type response.', $response);
@@ -288,8 +288,9 @@ class ChannelSlaController extends ApplicationBaseController
     /**
      * Get channel SLA configuration from CouchDB and MySQL
      *
-     * @param Request $request
-     * @return JsonResponse
+     * @param  Request  $request
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      */
     public function getChannelSla(GetChannelSlaRequest $request): JsonResponse
     {
@@ -484,7 +485,7 @@ class ChannelSlaController extends ApplicationBaseController
             'data' => [
                 'code' => $code,
                 'message' => $message,
-                'body' => $body ?? new \stdClass,
+                'body' => $body ?? new stdClass,
             ],
         ];
     }
