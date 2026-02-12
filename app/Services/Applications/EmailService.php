@@ -2,7 +2,6 @@
 
 namespace App\Services\Applications;
 
-use App\Models\EForm\Channel;
 use App\Models\EForm\ChannelReminder;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -18,116 +17,13 @@ class EmailService
      * @param  string  $channel  The channel name
      * @return array Result with success/error status
      *
-     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      * @SuppressWarnings(PHPMD.NPathComplexity)
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
-     * @SuppressWarnings(PHPMD.ElseExpression)
      */
     public function sendUrgentReminderEmail(string $submissionId, int $sla, string $channel): array
     {
         try {
-            // Get SLA_PIC from CouchDB
-            try {
-                $couchClient = new CouchClient(
-                    config('database.connections.cdb_master.url'),
-                    'channel_settings'
-                );
-                $doc = $couchClient->getDoc($channel);
-
-                $slaPic = null;
-                if (isset($doc->onboard_setting) && isset($doc->onboard_setting->SLA_PIC)) {
-                    $slaPic = $doc->onboard_setting->SLA_PIC;
-                } elseif (isset($doc->SLA_PIC)) {
-                    $slaPic = $doc->SLA_PIC;
-                }
-
-                if (empty($slaPic)) {
-                    return [
-                        'success' => false,
-                        'message' => "No SLA_PIC found for channel '{$channel}'",
-                    ];
-                }
-
-                $parsedEmails = array_filter(array_map('trim', explode(',', $slaPic)), static fn ($email) => $email !== '');
-                $invalidEmails = array_values(array_filter($parsedEmails, static fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL) === false));
-                $originalEmails = array_values(array_filter($parsedEmails, static fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL) !== false));
-
-                if (! empty($invalidEmails)) {
-                    Log::warning('Invalid SLA_PIC email(s) found and excluded', [
-                        'channel' => $channel,
-                        'invalid_emails' => $invalidEmails,
-                    ]);
-                }
-
-                if (empty($originalEmails)) {
-                    return [
-                        'success' => false,
-                        'message' => "No valid SLA_PIC email found for channel '{$channel}'",
-                    ];
-                }
-            } catch (\Exception $e) {
-                return [
-                    'success' => false,
-                    'message' => "Channel '{$channel}' not found in CouchDB: {$e->getMessage()}",
-                ];
-            }
-
-            // FIXME: Comment this when move to Production
-            // (1) Replace emails with testing emails
-            $testingEmailsPath = storage_path('email_template/channel_emails_for_testing.php');
-            if (file_exists($testingEmailsPath)) {
-                $testingEmails = include $testingEmailsPath;
-                $toEmails = $testingEmails;
-            } else {
-                $toEmails = $originalEmails;
-            }
-
-            // Get email subject and body from database
-            $channelReminder = ChannelReminder::where('type', 'manual')
-                ->where('channel', $channel)
-                ->where('reminder_days', 0)
-                ->where('status', 'active')
-                ->first();
-
-            Log::info('Channel reminder record used', [
-                'channel' => $channel,
-                'type' => 'manual',
-                'subject' => $channelReminder ? $channelReminder->subject : null,
-            ]);
-
-            // Create email template content
-            $templateContent = $this->createEmailTemplate($submissionId, $sla, $channelReminder);
-
-            // FIXME: Comment this when move to Production
-            // (2) Prepend testing notice with real email info
-            $testingNoticePath = storage_path('email_template/channel_email_for_testing.txt');
-            if (file_exists($testingNoticePath)) {
-                $testingNotice = file_get_contents($testingNoticePath);
-                $testingNotice = str_replace('<%real_email%>', implode(', ', $originalEmails), $testingNotice);
-                $templateContent = $testingNotice."\n\n".$templateContent;
-            }
-
-            $subject = $channelReminder ? $channelReminder->subject : 'Urgent Reminder';
-
-            // Send email to channel-specific recipients
-            Mail::raw($templateContent, function ($message) use ($toEmails, $subject) {
-                $message->to($toEmails)
-                    ->subject($subject);
-            });
-
-            Log::info('Urgent reminder email sent successfully', [
-                'submission_id' => $submissionId,
-                'sla' => $sla,
-                'channel' => $channel,
-                'to' => $toEmails,
-                'subject' => $subject,
-            ]);
-
-            return [
-                'success' => true,
-                'message' => 'Email sent successfully',
-                'recipients' => $toEmails,
-            ];
+            return $this->sendUrgentReminderEmailInternal($submissionId, $sla, $channel);
         } catch (\Exception $e) {
             Log::error('Failed to send urgent reminder email', [
                 'submission_id' => $submissionId,
@@ -142,6 +38,155 @@ class EmailService
                 'message' => 'Failed to send email: '.$e->getMessage(),
             ];
         }
+    }
+
+    private function sendUrgentReminderEmailInternal(string $submissionId, int $sla, string $channel): array
+    {
+        $emailContext = $this->resolveEmailRecipients($channel);
+        if (! $emailContext['success']) {
+            return $emailContext;
+        }
+
+        $originalEmails = $emailContext['emails'];
+        $toEmails = $this->resolveTargetEmails($originalEmails);
+        $channelReminder = $this->getActiveManualReminder($channel);
+        $templateContent = $this->buildFinalTemplate($submissionId, $sla, $channelReminder, $originalEmails);
+        $subject = $channelReminder ? $channelReminder->subject : 'Urgent Reminder';
+
+        $this->dispatchEmail($toEmails, $subject, $templateContent);
+        $this->logSendSuccess($submissionId, $sla, $channel, $toEmails, $subject);
+
+        return [
+            'success' => true,
+            'message' => 'Email sent successfully',
+            'recipients' => $toEmails,
+        ];
+    }
+
+    private function resolveEmailRecipients(string $channel): array
+    {
+        try {
+            $couchClient = new CouchClient(config('database.connections.cdb_master.url'), 'channel_settings');
+            $doc = $couchClient->getDoc($channel);
+            $slaPic = $this->extractSlaPic($doc);
+            if (empty($slaPic)) {
+                return [
+                    'success' => false,
+                    'message' => "No SLA_PIC found for channel '{$channel}'",
+                ];
+            }
+
+            $parsedEmails = array_filter(array_map('trim', explode(',', $slaPic)), static fn ($email) => $email !== '');
+            $invalidEmails = array_values(array_filter($parsedEmails, static fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL) === false));
+            $validEmails = array_values(array_filter($parsedEmails, static fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL) !== false));
+
+            if (! empty($invalidEmails)) {
+                Log::warning('Invalid SLA_PIC email(s) found and excluded', [
+                    'channel' => $channel,
+                    'invalid_emails' => $invalidEmails,
+                ]);
+            }
+
+            if (empty($validEmails)) {
+                return [
+                    'success' => false,
+                    'message' => "No valid SLA_PIC email found for channel '{$channel}'",
+                ];
+            }
+
+            return [
+                'success' => true,
+                'emails' => $validEmails,
+            ];
+        } catch (\Exception $e) {
+            return [
+                'success' => false,
+                'message' => "Channel '{$channel}' not found in CouchDB: {$e->getMessage()}",
+            ];
+        }
+    }
+
+    private function extractSlaPic(object $doc): ?string
+    {
+        if (isset($doc->onboard_setting) && isset($doc->onboard_setting->SLA_PIC)) {
+            return $doc->onboard_setting->SLA_PIC;
+        }
+
+        if (isset($doc->SLA_PIC)) {
+            return $doc->SLA_PIC;
+        }
+
+        return null;
+    }
+
+    private function resolveTargetEmails(array $originalEmails): array
+    {
+        // FIXME: Comment this when move to Production
+        // (1) Replace emails with testing emails
+        $testingEmailsPath = storage_path('email_template/channel_emails_for_testing.php');
+        if (file_exists($testingEmailsPath)) {
+            return include $testingEmailsPath;
+        }
+
+        return $originalEmails;
+    }
+
+    private function prependTestingNotice(string $templateContent, array $originalEmails): string
+    {
+        // FIXME: Comment this when move to Production
+        // (2) Prepend testing notice with real email info
+        $testingNoticePath = storage_path('email_template/channel_email_for_testing.txt');
+        if (! file_exists($testingNoticePath)) {
+            return $templateContent;
+        }
+
+        $testingNotice = file_get_contents($testingNoticePath);
+        $testingNotice = str_replace('<%real_email%>', implode(', ', $originalEmails), $testingNotice);
+
+        return $testingNotice."\n\n".$templateContent;
+    }
+
+    private function getActiveManualReminder(string $channel): ?ChannelReminder
+    {
+        $channelReminder = ChannelReminder::where('type', 'manual')
+            ->where('channel', $channel)
+            ->where('reminder_days', 0)
+            ->where('status', 'active')
+            ->first();
+
+        Log::info('Channel reminder record used', [
+            'channel' => $channel,
+            'type' => 'manual',
+            'subject' => $channelReminder ? $channelReminder->subject : null,
+        ]);
+
+        return $channelReminder;
+    }
+
+    private function buildFinalTemplate(string $submissionId, int $sla, ?ChannelReminder $channelReminder, array $originalEmails): string
+    {
+        $templateContent = $this->createEmailTemplate($submissionId, $sla, $channelReminder);
+
+        return $this->prependTestingNotice($templateContent, $originalEmails);
+    }
+
+    private function dispatchEmail(array $toEmails, string $subject, string $templateContent): void
+    {
+        Mail::raw($templateContent, function ($message) use ($toEmails, $subject) {
+            $message->to($toEmails)
+                ->subject($subject);
+        });
+    }
+
+    private function logSendSuccess(string $submissionId, int $sla, string $channel, array $toEmails, string $subject): void
+    {
+        Log::info('Urgent reminder email sent successfully', [
+            'submission_id' => $submissionId,
+            'sla' => $sla,
+            'channel' => $channel,
+            'to' => $toEmails,
+            'subject' => $subject,
+        ]);
     }
 
     /**

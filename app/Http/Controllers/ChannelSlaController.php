@@ -112,47 +112,16 @@ class ChannelSlaController extends ApplicationBaseController
             $modifierEmail = $this->currentUserEmail($request);
             $validated = $request->validated();
             $reminderId = (int) $validated['reminder_id'];
-
-            $reminder = \DB::connection('rds_eform')
-                ->table('channel_reminders')
-                ->where('reminder_id', $reminderId)
-                ->first();
-
+            $reminder = $this->getReminderById($reminderId);
             if (! $reminder) {
                 return $this->errorResponse('Reminder not found', 404);
             }
 
-            // Allow only one active manual reminder per channel.
-            // Deleted manual reminders should not block a new active one.
-            if ($validated['type'] === 'manual') {
-                $existingManual = \DB::connection('rds_eform')
-                    ->table('channel_reminders')
-                    ->where('channel', $reminder->channel)
-                    ->where('type', 'manual')
-                    ->where('status', 'active')
-                    ->where('reminder_id', '!=', $reminderId)
-                    ->exists();
-
-                if ($existingManual) {
-                    return $this->errorResponse("Manual reminder for channel {$reminder->channel} already exists", 400);
-                }
+            if ($this->hasExistingManualReminder($validated, (string) $reminder->channel, $reminderId)) {
+                return $this->errorResponse("Manual reminder for channel {$reminder->channel} already exists", 400);
             }
 
-            $reminderDays = $validated['type'] === 'manual' ? 0 : (int) $validated['reminder_days'];
-
-            \DB::connection('rds_eform')
-                ->table('channel_reminders')
-                ->where('reminder_id', $reminderId)
-                ->update([
-                    'type' => $validated['type'],
-                    'reminder_days' => $reminderDays,
-                    'title' => $validated['title'],
-                    'subject' => $validated['subject'],
-                    'body' => $validated['body'],
-                    'modified_by' => $modifierEmail,
-                    'status' => 'active',
-                    'updated_at' => now(),
-                ]);
+            $this->updateReminderRecord($reminderId, $validated, $modifierEmail);
 
             $response = $this->formatResponseBody([
                 'reminder_id' => $reminderId,
@@ -435,5 +404,47 @@ class ChannelSlaController extends ApplicationBaseController
     private function currentUserEmail(Request $request): string
     {
         return (string) ($request->user()?->email ?? auth()->user()?->email ?? 'system');
+    }
+
+    private function getReminderById(int $reminderId): ?object
+    {
+        return \DB::connection('rds_eform')
+            ->table('channel_reminders')
+            ->where('reminder_id', $reminderId)
+            ->first();
+    }
+
+    private function hasExistingManualReminder(array $validated, string $channel, int $reminderId): bool
+    {
+        if (($validated['type'] ?? null) !== 'manual') {
+            return false;
+        }
+
+        return \DB::connection('rds_eform')
+            ->table('channel_reminders')
+            ->where('channel', $channel)
+            ->where('type', 'manual')
+            ->where('status', 'active')
+            ->where('reminder_id', '!=', $reminderId)
+            ->exists();
+    }
+
+    private function updateReminderRecord(int $reminderId, array $validated, string $modifierEmail): void
+    {
+        $reminderDays = $validated['type'] === 'manual' ? 0 : (int) $validated['reminder_days'];
+
+        \DB::connection('rds_eform')
+            ->table('channel_reminders')
+            ->where('reminder_id', $reminderId)
+            ->update([
+                'type' => $validated['type'],
+                'reminder_days' => $reminderDays,
+                'title' => $validated['title'],
+                'subject' => $validated['subject'],
+                'body' => $validated['body'],
+                'modified_by' => $modifierEmail,
+                'status' => 'active',
+                'updated_at' => now(),
+            ]);
     }
 }
