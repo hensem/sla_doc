@@ -6,10 +6,10 @@ use Illuminate\Validation\Rule;
 
 class GetChannelRequest extends ChannelSlaFormRequest
 {
-    protected function prepareForValidation()
+    protected function prepareForValidation(): void
     {
         $this->merge([
-            'onboard_type' => $this->route('parameter'),
+            'onboard_type' => $this->route('parameter') ?? $this->input('onboard_type'),
         ]);
     }
 
