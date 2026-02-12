@@ -152,17 +152,21 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::post('/trigger_channel_response', [ManualChannelTriggerController::class, 'triggerChannelResponse']);
 
             // 3.0 Channel SLA Management
-            Route::get('/get_channel/{parameter?}', [ChannelSlaController::class, 'getChannel']);
-            Route::post('/create_sla_reminder', [ChannelSlaController::class, 'create']);
-            Route::post('/update_sla_reminder', [ChannelSlaController::class, 'update']);
-            Route::post('/delete_sla_reminder', [ChannelSlaController::class, 'delete']);
-            Route::get('/get_sla_reminder/{reminder_id}', [ChannelSlaController::class, 'getReminderEmail']);
+            Route::middleware(['throttle:60,1'])->group(function () {
+                Route::get('/get_channel/{parameter?}', [ChannelSlaController::class, 'getChannel']);
+                Route::post('/create_sla_reminder', [ChannelSlaController::class, 'create']);
+                Route::post('/update_sla_reminder', [ChannelSlaController::class, 'update']);
+                Route::post('/delete_sla_reminder', [ChannelSlaController::class, 'delete']);
+                Route::get('/get_sla_reminder/{reminder_id}', [ChannelSlaController::class, 'getReminderEmail']);
+            });
 
             // 4.0 Submission Data Export
             Route::get('/get_submission_data/{submission_batch}', [ChannelOnBoardController::class, 'exportSubmissionData']);
 
             // Must be last - catches all /get_sla_reminder_list/{channel}
-            Route::get('/get_sla_reminder_list/{channel?}', [ChannelSlaController::class, 'getChannelSla']);
+            Route::middleware(['throttle:60,1'])->group(function () {
+                Route::get('/get_sla_reminder_list/{channel?}', [ChannelSlaController::class, 'getChannelSla']);
+            });
         });
 
         // dashboard route
