@@ -4,8 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Http\Requests\Applications\ChannelOnBoardRequest;
+use App\Http\Requests\Applications\ExportSubmissionDataRequest;
+use App\Http\Requests\Applications\SendUrgentReminderRequest;
 use Exception;
-use Illuminate\Http\Request;
 use stdClass;
 
 class ChannelOnBoardController extends ApplicationBaseController
@@ -74,20 +75,11 @@ class ChannelOnBoardController extends ApplicationBaseController
      * @param  \Illuminate\Http\Request  $request  The HTTP request instance.
      * @return \Illuminate\Http\JsonResponse JSON response with the result.
      */
-    public function sendUrgentReminder(Request $request)
+    public function sendUrgentReminder(SendUrgentReminderRequest $request)
     {
         $this->logRequest($request, 'Send urgent reminder request.');
         try {
-            $submissionBatch = $request->input('submission_batch');
-            if (empty($submissionBatch)) {
-                return response()->json([
-                    'data' => [
-                        'code' => 'ERROR',
-                        'message' => 'submission_batch is required',
-                        'body' => new stdClass,
-                    ],
-                ], 400);
-            }
+            $submissionBatch = (string) $request->validated('submission_batch');
 
             $data = $this->channelOnBoardSvc->sendUrgentReminder($submissionBatch);
             $statusCode = (int) ($data['code'] ?? 200);
@@ -134,19 +126,12 @@ class ChannelOnBoardController extends ApplicationBaseController
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      * @SuppressWarnings(PHPMD.ElseExpression)
      */
-    public function exportSubmissionData(Request $request, $submissionBatch)
+    public function exportSubmissionData(ExportSubmissionDataRequest $request)
     {
         $this->logRequest($request, 'Export submission data request.');
 
         try {
-            if (empty($submissionBatch)) {
-                \Log::error('Empty submission batch');
-
-                return response()->json([
-                    'code' => 400,
-                    'message' => 'submission_batch is required',
-                ], 400);
-            }
+            $submissionBatch = (string) $request->validated('submission_batch');
 
             $submission = \App\Models\EForm\ChannelApplicationSubmission::query()
                 ->where('submission_id', $submissionBatch)
