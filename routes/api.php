@@ -155,10 +155,15 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::get('/get_channel/{parameter?}', [ChannelSlaController::class, 'getChannel']);
             Route::post('/create_channel_sla', [ChannelSlaController::class, 'create']);
             Route::post('/update_channel_sla', [ChannelSlaController::class, 'update']);
-            Route::get('/get_channel_sla/{channel?}', [ChannelSlaController::class, 'getChannelSla']);
             Route::post('/get_channel_sla_detail', [ChannelSlaController::class, 'getChannelSlaDetail']);
             Route::post('/delete_channel_sla', [ChannelSlaController::class, 'delete']);
             Route::get('/get_reminder/{reminder_id?}', [ChannelSlaController::class, 'getReminderEmail']);
+
+            // 4.0 Submission Data Export
+            Route::get('/get_submission_data/{submission_batch}', [ChannelOnBoardController::class, 'exportSubmissionData']);
+
+            // Must be last - catches all /get_channel_sla/{channel}
+            Route::get('/get_channel_sla/{channel?}', [ChannelSlaController::class, 'getChannelSla']);
         });
 
         // dashboard route
