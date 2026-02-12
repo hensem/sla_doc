@@ -302,11 +302,7 @@ class ChannelSlaController extends ApplicationBaseController
             $breach = null;
             $slaPic = null;
             try {
-                $couchClient = new \PHPOnCouch\CouchClient(
-                    config('database.connections.cdb_master.url'),
-                    'channel_settings'
-                );
-                $doc = $couchClient->getDoc($channel);
+                $doc = CouchDb::connection('cdb_master')->getDoc($channel, 'channel_settings');
 
                 // Navigate to onboard_setting->SLA_CHANNEL
                 if (isset($doc->onboard_setting) && isset($doc->onboard_setting->SLA_CHANNEL)) {
