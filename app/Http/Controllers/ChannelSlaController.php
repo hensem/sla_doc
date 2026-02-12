@@ -308,22 +308,11 @@ class ChannelSlaController extends ApplicationBaseController
                 );
                 $doc = $couchClient->getDoc($channel);
 
-                // Log the full document for debugging
-                $this->logError($request, 'CouchDB document retrieved', [
-                    'channel' => $channel,
-                    'document' => json_encode($doc),
-                ]);
-
                 // Navigate to onboard_setting->SLA_CHANNEL
                 if (isset($doc->onboard_setting) && isset($doc->onboard_setting->SLA_CHANNEL)) {
                     $breach = $doc->onboard_setting->SLA_CHANNEL;
                 } elseif (isset($doc->SLA_CHANNEL)) {
                     $breach = $doc->SLA_CHANNEL;
-                } elseif (isset($doc->onboard_setting)) {
-                    $this->logError($request, 'CouchDB onboard_setting exists but SLA_CHANNEL not found', [
-                        'channel' => $channel,
-                        'onboard_setting' => json_encode($doc->onboard_setting),
-                    ]);
                 }
 
                 // Navigate to onboard_setting->SLA_PIC
@@ -331,11 +320,6 @@ class ChannelSlaController extends ApplicationBaseController
                     $slaPic = $doc->onboard_setting->SLA_PIC;
                 } elseif (isset($doc->SLA_PIC)) {
                     $slaPic = $doc->SLA_PIC;
-                } elseif (isset($doc->onboard_setting)) {
-                    $this->logError($request, 'CouchDB onboard_setting exists but SLA_PIC not found', [
-                        'channel' => $channel,
-                        'onboard_setting' => json_encode($doc->onboard_setting),
-                    ]);
                 }
             } catch (CouchNotFoundException $e) {
                 $this->logError($request, 'CouchDB document not found', [

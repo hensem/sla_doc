@@ -129,7 +129,6 @@ class ChannelOnBoardController extends ApplicationBaseController
      */
     public function exportSubmissionData(\Illuminate\Http\Request $request, $submissionBatch)
     {
-        \Log::info('Export submission data called', ['batch' => $submissionBatch]);
         $this->logRequest($request, 'Export submission data request.');
         
         try {
@@ -141,13 +140,9 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ], 400);
             }
 
-            \Log::info('Querying database for submission', ['batch' => $submissionBatch]);
-            
             $submission = \App\Models\EForm\ChannelApplicationSubmission::query()
                 ->where('submission_id', $submissionBatch)
                 ->first();
-
-            \Log::info('Query result', ['found' => !is_null($submission)]);
 
             if (!$submission) {
                 $this->logError($request, 'Submission not found', ['submission_batch' => $submissionBatch]);
