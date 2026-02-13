@@ -14,7 +14,7 @@ class SendUrgentReminderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'submission_batch' => 'required|integer|min:1',
+            'submission_id' => 'required|integer|min:1',
         ];
     }
 }

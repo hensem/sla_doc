@@ -74,7 +74,7 @@ class ChannelOnBoardService
     private function applyBulkFilters(Builder $query, Request $request): void
     {
         $filters = $request->input('filter', []);
-        $allowedFilters = ['channel', 'onboard_country', 'submission_status', 'submission_date', 'submission_batch', 'last_reply_date'];
+        $allowedFilters = ['channel', 'country', 'submission_status', 'submission_date', 'submission_id', 'last_reply_date', 'sla', 'total_reply'];
 
         foreach ($filters as $field => $value) {
             if (! in_array($field, $allowedFilters) || $value === null || $value === '') {
@@ -87,16 +87,16 @@ class ChannelOnBoardService
 
     private function applyFilter(Builder $query, string $field, $value): void
     {
-        if ($field === 'onboard_country') {
-            $query->where('country', $value);
-        } elseif ($field === 'submission_batch') {
-            $query->where('submission_id', $value);
-        } elseif ($field === 'submission_status' && is_array($value)) {
+        if ($field === 'submission_status' && is_array($value)) {
             $query->whereIn($field, $value);
         } elseif ($field === 'submission_date' && is_array($value)) {
             $this->applyDateFilter($query, 'submission_date', $value);
         } elseif ($field === 'last_reply_date' && is_array($value)) {
             $this->applyDateFilter($query, 'last_reply_date', $value);
+        } elseif ($field === 'sla' && is_array($value)) {
+            $this->applySlaFilter($query, $value);
+        } elseif ($field === 'total_reply' && is_array($value)) {
+            $this->applyTotalReplyFilter($query, $value);
         } elseif (! is_array($value)) {
             $query->where($field, $value);
         }
@@ -109,6 +109,27 @@ class ChannelOnBoardService
         }
         if (! empty($value['to'])) {
             $query->where($field, '<=', Carbon::parse($value['to'])->endOfDay());
+        }
+    }
+
+    private function applySlaFilter(Builder $query, array $value): void
+    {
+        // SLA = DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date)
+        if (isset($value['min'])) {
+            $query->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) >= ?', [(int) $value['min']]);
+        }
+        if (isset($value['max'])) {
+            $query->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) <= ?', [(int) $value['max']]);
+        }
+    }
+
+    private function applyTotalReplyFilter(Builder $query, array $value): void
+    {
+        if (isset($value['min'])) {
+            $query->where('total_reply', '>=', (int) $value['min']);
+        }
+        if (isset($value['max'])) {
+            $query->where('total_reply', '<=', (int) $value['max']);
         }
     }
 
@@ -136,7 +157,7 @@ class ChannelOnBoardService
         // Added 'parent_mid' to enable sorting by applications.parent field (requires LEFT JOIN with applications table)
         // Added 'onboard_date' to enable sorting by channel_application.import_date field
         // Added 'company_type' to enable sorting by sys_company_types.company_types_title field (requires LEFT JOIN with sys_company_types table)
-        $allowedSortFields = ['submission_date', 'submission_batch', 'last_reply_date', 'submission_status', 'channel', 'onboard_country', 'total_application', 'total_reply', 'sla', 'submission_id', 'application_id', 'merchant_id', 'channel_status', 'parent_mid', 'onboard_date', 'company_type'];
+        $allowedSortFields = ['submission_date', 'submission_id', 'last_reply_date', 'submission_status', 'channel', 'country', 'total_application', 'total_reply', 'sla', 'application_id', 'merchant_id', 'channel_status', 'parent_mid', 'onboard_date', 'company_type'];
         $hasSort = false;
 
         if (! empty($orderList) && is_array($orderList)) {
@@ -193,9 +214,7 @@ class ChannelOnBoardService
         $sortBy = $order['by'];
         $direction = strtolower($order['in']) === 'desc' ? 'desc' : 'asc';
 
-        if ($sortBy === 'submission_batch') {
-            $query->orderBy('submission_id', $direction);
-        } elseif ($sortBy === 'onboard_country') {
+        if ($sortBy === 'country') {
             $query->orderBy('country', $direction);
         } elseif ($sortBy === 'submission_id') {
             if ($this->hasJoinAlias($query, 'channel_application')) {
@@ -286,15 +305,15 @@ class ChannelOnBoardService
             }
 
             return [
-                'submission_batch' => $item->submission_id, // channel_application_submission.submission_id
-                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null, // channel_application_submission.submission_date
-                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null, // channel_application_submission.last_reply_date
-                'sla' => ($sla === null || $sla === 0) ? '-' : $sla, // calculated from channel_application_submission.submission_date and channel_application_submission.last_reply_date
-                'total_reply' => $item->total_reply, // channel_application_submission.total_reply
-                'total_application' => $item->total_application, // channel_application_submission.total_application
-                'submission_status' => $item->submission_status, // channel_application_submission.submission_status
-                'channel' => $item->channel, // channel_application_submission.channel
-                'onboard_country' => $item->country, // channel_application_submission.country
+                'submission_id' => $item->submission_id,
+                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
+                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
+                'sla' => ($sla === null || $sla === 0) ? '-' : $sla,
+                'total_reply' => $item->total_reply,
+                'total_application' => $item->total_application,
+                'submission_status' => $item->submission_status,
+                'channel' => $item->channel,
+                'country' => $item->country,
             ];
         });
     }
@@ -384,19 +403,19 @@ class ChannelOnBoardService
             $sla = $item->sla;
 
             return [
-                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null, // channel_application_submission.submission_date (via join)
-                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null, // channel_application_submission.last_reply_date (via join)
-                'sla' => ($sla === null || $sla === 0) ? '-' : $sla, // calculated from channel_application_submission.submission_date and channel_application_submission.last_reply_date (via model accessor)
-                'submission_batch' => $item->submission_id, // channel_application.submission_id
-                'application_id' => $item->eform_appid, // channel_application.eform_appid
-                'channel_status' => $item->ob_status, // channel_application.ob_status
-                'parent_mid' => $item->parent_mid, // applications.parent (via relationship)
-                'merchant_id' => $item->merchantID, // channel_application.merchantID
-                'channel' => $item->channel, // channel_application.channel
-                'onboard_id' => null, // hardcoded null
-                'onboard_date' => $item->import_date ? $item->import_date->format('Y-m-d H:i:s') : null, // channel_application.import_date
-                'onboard_country' => $item->country, // channel_application.country
-                'company_type' => $item->company_type, // company_types.company_types_title (via relationship)
+                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
+                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
+                'sla' => ($sla === null || $sla === 0) ? '-' : $sla,
+                'submission_id' => $item->submission_id,
+                'application_id' => $item->eform_appid,
+                'channel_status' => $item->ob_status,
+                'parent_mid' => $item->parent_mid,
+                'merchant_id' => $item->merchantID,
+                'channel' => $item->channel,
+                'onboard_id' => null,
+                'onboard_date' => $item->import_date ? $item->import_date->format('Y-m-d H:i:s') : null,
+                'country' => $item->country,
+                'company_type' => $item->company_type,
             ];
         });
     }
@@ -453,7 +472,7 @@ class ChannelOnBoardService
             return [
                 'code' => 200,
                 'message' => $emailResult['message'],
-                'submission_batch' => $submissionBatch,
+                'submission_id' => $submissionBatch,
                 'channel' => $submission->channel,
                 'recipients' => $emailResult['recipients'],
             ];

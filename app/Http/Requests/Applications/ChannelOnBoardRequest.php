@@ -35,9 +35,9 @@ class ChannelOnBoardRequest extends FormRequest
     private function validateCustomFilters()
     {
         $allowedFilters = [
-            'submission_batch', 'submission_date', 'last_reply_date', 'submission_status',
-            'channel', 'onboard_country', 'channel_status', 'merchant_id', 'onboard_date',
-            'company_type', 'application_id',
+            'submission_id', 'submission_date', 'last_reply_date', 'submission_status',
+            'channel', 'country', 'channel_status', 'merchant_id', 'onboard_date',
+            'company_type', 'application_id', 'sla', 'total_reply',
         ];
 
         $filters = $this->input('filter', []);
@@ -59,7 +59,7 @@ class ChannelOnBoardRequest extends FormRequest
 
     private function validateCustomSortFields()
     {
-        $allowedSortFields = ['submission_batch', 'submission_date', 'last_reply_date', 'submission_status', 'channel', 'onboard_country', 'total_application', 'total_reply', 'sla', 'submission_id', 'application_id', 'merchant_id', 'channel_status', 'parent_mid', 'onboard_date', 'company_type'];
+        $allowedSortFields = ['submission_id', 'submission_date', 'last_reply_date', 'submission_status', 'channel', 'country', 'total_application', 'total_reply', 'sla', 'application_id', 'merchant_id', 'channel_status', 'parent_mid', 'onboard_date', 'company_type'];
 
         $orders = $this->input('order', []);
         if (is_array($orders)) {
@@ -85,7 +85,7 @@ class ChannelOnBoardRequest extends FormRequest
     {
         return [
             'filter' => 'nullable|array',
-            'filter.submission_batch' => 'nullable|integer|min:1',
+            'filter.submission_id' => 'nullable|integer|min:1',
             'filter.submission_date' => 'nullable|array',
             'filter.submission_date.from' => 'nullable|date',
             'filter.submission_date.to' => $this->dateRangeRule('filter.submission_date.from', 'The submission date range must not exceed 1 year.'),
@@ -94,20 +94,26 @@ class ChannelOnBoardRequest extends FormRequest
             'filter.last_reply_date.to' => $this->dateRangeRule('filter.last_reply_date.from', 'The last reply date range must not exceed 1 year.'),
             'filter.submission_status' => 'nullable|array',
             'filter.channel' => 'nullable|string|max:50',
-            'filter.onboard_country' => 'nullable|string|max:10',
+            'filter.country' => 'nullable|string|max:10',
             'filter.channel_status' => 'nullable|string|max:50',
             'filter.merchant_id' => 'nullable|string|max:50',
             'filter.onboard_date' => 'nullable|array',
             'filter.onboard_date.from' => 'nullable|date',
             'filter.onboard_date.to' => $this->dateRangeRule('filter.onboard_date.from', 'The onboard date range must not exceed 1 year.'),
             'filter.company_type' => 'nullable|string|max:50',
+            'filter.sla' => 'nullable|array',
+            'filter.sla.min' => 'nullable|integer|min:0',
+            'filter.sla.max' => 'nullable|integer|min:0',
+            'filter.total_reply' => 'nullable|array',
+            'filter.total_reply.min' => 'nullable|integer|min:0',
+            'filter.total_reply.max' => 'nullable|integer|min:0',
 
             'order' => 'nullable|array',
             'order.*.by' => [
                 'nullable',
                 'string',
                 Rule::in([
-                    'submission_batch', 'submission_date', 'last_reply_date', 'submission_status', 'channel', 'onboard_country', 'total_application', 'total_reply', 'sla', 'submission_id', 'application_id', 'merchant_id', 'channel_status', 'parent_mid', 'onboard_date', 'company_type',
+                    'submission_id', 'submission_date', 'last_reply_date', 'submission_status', 'channel', 'country', 'total_application', 'total_reply', 'sla', 'application_id', 'merchant_id', 'channel_status', 'parent_mid', 'onboard_date', 'company_type',
                 ]),
             ],
             'order.*.in' => ['nullable', 'string', Rule::in(['asc', 'desc'])],
