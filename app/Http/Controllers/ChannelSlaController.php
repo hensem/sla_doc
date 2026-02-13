@@ -167,12 +167,12 @@ class ChannelSlaController extends ApplicationBaseController
                 }
 
                 $result[] = [
-                    'channel' => $channelId,
-                    'channel_title' => $doc['name'] ?? $channelId,
+                    'id' => $channelId,
+                    'title' => $doc['name'] ?? $channelId,
                 ];
             }
 
-            usort($result, fn ($leftItem, $rightItem) => strcmp((string) $leftItem['channel_title'], (string) $rightItem['channel_title']));
+            usort($result, fn ($leftItem, $rightItem) => strcmp((string) $leftItem['title'], (string) $rightItem['title']));
 
             $response = $this->formatResponseBody($result);
             $this->logResponse('Get channels by onboard type response.', $response);
