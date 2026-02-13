@@ -115,6 +115,7 @@ class ChannelSlaController extends ApplicationBaseController
     public function update(UpdateChannelSlaRequest $request): JsonResponse
     {
         $this->logRequest($request, 'Update channel SLA configuration request.');
+        $channelForError = null;
 
         try {
             $modifierEmail = $this->currentUserEmail($request);
@@ -124,12 +125,26 @@ class ChannelSlaController extends ApplicationBaseController
             if (! $reminder) {
                 return $this->errorResponse('Reminder not found', 404);
             }
+            $channelForError = (string) $reminder->channel;
 
-            if ($this->hasExistingManualReminder($validated, (string) $reminder->channel, $reminderId)) {
-                return $this->errorResponse("Manual reminder for channel {$reminder->channel} already exists", 400);
-            }
+            \DB::connection('rds_eform')->transaction(function () use ($validated, $reminder, $reminderId, $modifierEmail) {
+                if (($validated['type'] ?? null) === 'manual') {
+                    $hasActiveManual = \DB::connection('rds_eform')
+                        ->table('channel_reminders')
+                        ->where('channel', $reminder->channel)
+                        ->where('type', 'manual')
+                        ->where('status', 'active')
+                        ->where('reminder_id', '!=', $reminderId)
+                        ->lockForUpdate()
+                        ->exists();
 
-            $this->updateReminderRecord($reminderId, $validated, $modifierEmail);
+                    if ($hasActiveManual) {
+                        throw new \RuntimeException('manual_reminder_exists');
+                    }
+                }
+
+                $this->updateReminderRecord($reminderId, $validated, $modifierEmail);
+            });
 
             $response = $this->formatResponseBody([
                 'reminder_id' => $reminderId,
@@ -140,6 +155,12 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json($response);
 
         } catch (\Exception $e) {
+            if ($e instanceof \RuntimeException && $e->getMessage() === 'manual_reminder_exists') {
+                $channel = $channelForError ?? 'unknown';
+
+                return $this->errorResponse("Manual reminder for channel {$channel} already exists", 400);
+            }
+
             $this->logError($request, 'Error updating channel SLA configuration', [
                 'exception' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
