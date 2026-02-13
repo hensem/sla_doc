@@ -385,7 +385,7 @@ class ChannelOnBoardService
     public function sendUrgentReminder(string $submissionBatch): array
     {
         try {
-            if (! $submissionBatch) {
+            if (trim($submissionBatch) === '') {
                 return [
                     'code' => 400,
                     'message' => 'submission_batch parameter is required',
