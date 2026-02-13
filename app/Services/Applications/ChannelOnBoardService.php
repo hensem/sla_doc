@@ -449,6 +449,10 @@ class ChannelOnBoardService
      */
     private function calculateSla(ChannelApplicationSubmission $submission): int
     {
+        if (! $submission->submission_date) {
+            return 0;
+        }
+
         if (! $submission->last_reply_date) {
             // If last_reply_date is null, calculate difference between today and submission_date
             return (int) floor($submission->submission_date->diffInDays(Carbon::now(), false));
