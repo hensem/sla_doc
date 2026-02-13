@@ -37,7 +37,7 @@ class ChannelOnBoardRequest extends FormRequest
         $allowedFilters = [
             'submission_id', 'submission_date', 'last_reply_date', 'submission_status',
             'channel', 'country', 'channel_status', 'merchant_id', 'onboard_date',
-            'company_type', 'application_id', 'sla', 'total_reply',
+            'company_type', 'application_id', 'sla', 'total_reply', 'total_application',
         ];
 
         $filters = $this->input('filter', []);
@@ -107,6 +107,9 @@ class ChannelOnBoardRequest extends FormRequest
             'filter.total_reply' => 'nullable|array',
             'filter.total_reply.min' => 'nullable|integer|min:0',
             'filter.total_reply.max' => 'nullable|integer|min:0',
+            'filter.total_application' => 'nullable|array',
+            'filter.total_application.min' => 'nullable|integer|min:0',
+            'filter.total_application.max' => 'nullable|integer|min:0',
 
             'order' => 'nullable|array',
             'order.*.by' => [

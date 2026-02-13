@@ -74,7 +74,7 @@ class ChannelOnBoardService
     private function applyBulkFilters(Builder $query, Request $request): void
     {
         $filters = $request->input('filter', []);
-        $allowedFilters = ['channel', 'country', 'submission_status', 'submission_date', 'submission_id', 'last_reply_date', 'sla', 'total_reply'];
+        $allowedFilters = ['channel', 'country', 'submission_status', 'submission_date', 'submission_id', 'last_reply_date', 'sla', 'total_reply', 'total_application'];
 
         foreach ($filters as $field => $value) {
             if (! in_array($field, $allowedFilters) || $value === null || $value === '') {
@@ -97,6 +97,8 @@ class ChannelOnBoardService
             $this->applySlaFilter($query, $value);
         } elseif ($field === 'total_reply' && is_array($value)) {
             $this->applyTotalReplyFilter($query, $value);
+        } elseif ($field === 'total_application' && is_array($value)) {
+            $this->applyTotalApplicationFilter($query, $value);
         } elseif (! is_array($value)) {
             $query->where($field, $value);
         }
@@ -130,6 +132,16 @@ class ChannelOnBoardService
         }
         if (isset($value['max'])) {
             $query->where('total_reply', '<=', (int) $value['max']);
+        }
+    }
+
+    private function applyTotalApplicationFilter(Builder $query, array $value): void
+    {
+        if (isset($value['min'])) {
+            $query->where('total_application', '>=', (int) $value['min']);
+        }
+        if (isset($value['max'])) {
+            $query->where('total_application', '<=', (int) $value['max']);
         }
     }
 
