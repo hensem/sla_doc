@@ -46,7 +46,8 @@ class ChannelSlaController extends ApplicationBaseController
                     return $this->errorResponse('channel must have onboard_type = manual', 400);
                 }
             } catch (\Exception $e) {
-                return $this->errorResponse('channel not found in CouchDB', 400);
+                // Let outer handler return 500 for real CouchDB failures.
+                throw $e;
             }
 
             $reminderDays = (int) $validated['reminder_days'];
