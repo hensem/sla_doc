@@ -114,7 +114,21 @@ class ChannelOnBoardService
 
     private function applyBulkSortingFromRequest(Builder $query, Request $request): void
     {
-        $this->applySorting($query, $request->input('order', []));
+        $order = $request->input('order');
+        
+        if (empty($order)) {
+            return;
+        }
+
+        // Reject array format - only accept object format
+        if (is_array($order) && isset($order[0])) {
+            throw new \InvalidArgumentException('Order parameter must be an object, not an array. Only single column sorting is supported.');
+        }
+
+        // Accept object format with 'by' key
+        if (is_array($order) && isset($order['by'])) {
+            $this->applySorting($query, [$order]);
+        }
     }
 
     private function applySorting(Builder $query, array $orderList): void
@@ -306,7 +320,20 @@ class ChannelOnBoardService
 
         $this->filter->applySubmissionIdFilter($query);
         $this->filter->applySingleFilters($query, $request->input('filter', []));
-        $this->applySorting($query, $request->input('order', []));
+        
+        $order = $request->input('order');
+        
+        if (! empty($order)) {
+            // Reject array format - only accept object format
+            if (is_array($order) && isset($order[0])) {
+                throw new \InvalidArgumentException('Order parameter must be an object, not an array. Only single column sorting is supported.');
+            }
+
+            // Accept object format with 'by' key
+            if (is_array($order) && isset($order['by'])) {
+                $this->applySorting($query, [$order]);
+            }
+        }
 
         $paginatedItems = $this->paginateQuery($query, $request);
         $data = $this->transformSingleData($paginatedItems->items());
