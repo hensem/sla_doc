@@ -71,6 +71,7 @@ class ChannelApplicationFilterService
             'channel_status' => 'channel_application.ob_status',
             'merchant_id' => 'channel_application.merchantID',
             'submission_batch' => 'channel_application.submission_id',
+            'submission_id' => 'channel_application.submission_id',
             'company_type' => 'sys_company_types.company_types_title',
             'application_id' => 'channel_application.eform_appid',
         ];
