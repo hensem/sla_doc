@@ -41,7 +41,7 @@ class ChannelSlaController extends ApplicationBaseController
                     return $this->errorResponse('channel not found in CouchDB', 400);
                 }
 
-                $onboardType = $doc['onboard_setting']['onboard_type'] ?? null;
+                $onboardType = data_get($doc, 'onboard_setting.onboard_type');
                 if ($onboardType !== 'manual') {
                     return $this->errorResponse('channel must have onboard_type = manual', 400);
                 }
@@ -211,19 +211,8 @@ class ChannelSlaController extends ApplicationBaseController
             try {
                 $doc = CouchDb::connection('cdb_master')->getDoc($channel, 'channel_settings');
 
-                // Navigate to onboard_setting->SLA_CHANNEL
-                if (isset($doc->onboard_setting) && isset($doc->onboard_setting->SLA_CHANNEL)) {
-                    $breach = $doc->onboard_setting->SLA_CHANNEL;
-                } elseif (isset($doc->SLA_CHANNEL)) {
-                    $breach = $doc->SLA_CHANNEL;
-                }
-
-                // Navigate to onboard_setting->SLA_PIC
-                if (isset($doc->onboard_setting) && isset($doc->onboard_setting->SLA_PIC)) {
-                    $slaPic = $doc->onboard_setting->SLA_PIC;
-                } elseif (isset($doc->SLA_PIC)) {
-                    $slaPic = $doc->SLA_PIC;
-                }
+                $breach = data_get($doc, 'onboard_setting.SLA_CHANNEL', data_get($doc, 'SLA_CHANNEL'));
+                $slaPic = data_get($doc, 'onboard_setting.SLA_PIC', data_get($doc, 'SLA_PIC'));
             } catch (CouchNotFoundException $e) {
                 $this->logError($request, 'CouchDB document not found', [
                     'channel' => $channel,
