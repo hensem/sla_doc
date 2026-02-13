@@ -54,33 +54,36 @@ class ChannelSlaController extends ApplicationBaseController
 
             $channelCode = $channelId;
 
-            if ($validated['type'] === 'manual') {
-                $hasActiveManual = \DB::connection('rds_eform')
-                    ->table('channel_reminders')
-                    ->where('channel', $channelCode)
-                    ->where('type', 'manual')
-                    ->where('status', 'active')
-                    ->exists();
+            $newReminderId = \DB::connection('rds_eform')->transaction(function () use ($validated, $channelCode, $modifierEmail, $reminderDays) {
+                if ($validated['type'] === 'manual') {
+                    $hasActiveManual = \DB::connection('rds_eform')
+                        ->table('channel_reminders')
+                        ->where('channel', $channelCode)
+                        ->where('type', 'manual')
+                        ->where('status', 'active')
+                        ->lockForUpdate()
+                        ->exists();
 
-                if ($hasActiveManual) {
-                    return $this->errorResponse('only 1 reminder of type manual is allow for each channel', 400);
+                    if ($hasActiveManual) {
+                        throw new \RuntimeException('manual_reminder_exists');
+                    }
                 }
-            }
 
-            $newReminderId = \DB::connection('rds_eform')
-                ->table('channel_reminders')
-                ->insertGetId([
-                    'channel' => $channelCode,
-                    'type' => $validated['type'],
-                    'reminder_days' => $reminderDays,
-                    'status' => 'active',
-                    'title' => $validated['title'],
-                    'subject' => $validated['subject'],
-                    'body' => $validated['body'],
-                    'modified_by' => $modifierEmail,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ], 'reminder_id');
+                return \DB::connection('rds_eform')
+                    ->table('channel_reminders')
+                    ->insertGetId([
+                        'channel' => $channelCode,
+                        'type' => $validated['type'],
+                        'reminder_days' => $reminderDays,
+                        'status' => 'active',
+                        'title' => $validated['title'],
+                        'subject' => $validated['subject'],
+                        'body' => $validated['body'],
+                        'modified_by' => $modifierEmail,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ], 'reminder_id');
+            });
 
             $response = $this->formatResponseBody([
                 'reminder_id' => $newReminderId,
@@ -91,6 +94,10 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json($response);
 
         } catch (\Exception $e) {
+            if ($e instanceof \RuntimeException && $e->getMessage() === 'manual_reminder_exists') {
+                return $this->errorResponse('only 1 reminder of type manual is allow for each channel', 400);
+            }
+
             $this->logError($request, 'Error creating channel SLA configuration', [
                 'exception' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
