@@ -98,6 +98,20 @@ class ChannelApplicationFilterService
             }
         }
 
+        // Handle last_reply_date range filter
+        if (! empty($filters['last_reply_date']) && is_array($filters['last_reply_date'])) {
+            if (! empty($filters['last_reply_date']['from'])) {
+                $query->whereHas('submission', function ($q) use ($filters) {
+                    $q->where('last_reply_date', '>=', $filters['last_reply_date']['from'].' 00:00:00');
+                });
+            }
+            if (! empty($filters['last_reply_date']['to'])) {
+                $query->whereHas('submission', function ($q) use ($filters) {
+                    $q->where('last_reply_date', '<=', $filters['last_reply_date']['to'].' 23:59:59');
+                });
+            }
+        }
+
         // Handle onboard_date range filter
         if (! empty($filters['onboard_date']) && is_array($filters['onboard_date'])) {
             if (! empty($filters['onboard_date']['from'])) {
