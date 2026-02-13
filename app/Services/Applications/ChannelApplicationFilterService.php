@@ -64,6 +64,12 @@ class ChannelApplicationFilterService
 
     private function applySimpleFilters(Builder $query, array $filters): void
     {
+        // onboard_id in this endpoint response is currently hardcoded to null.
+        // Preserve that behavior in filtering: any non-null onboard_id filter yields no matches.
+        if (array_key_exists('onboard_id', $filters) && $filters['onboard_id'] !== null && $filters['onboard_id'] !== '') {
+            $query->whereRaw('1 = 0');
+        }
+
         // Filter on direct fields
         $directFilters = [
             'channel' => 'channel_application.channel',
