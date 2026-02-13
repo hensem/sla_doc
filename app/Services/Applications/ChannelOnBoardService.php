@@ -290,8 +290,10 @@ class ChannelOnBoardService
         } elseif ($sortBy === 'channel') {
             if ($this->hasJoinAlias($query, 'channel_application')) {
                 $query->orderBy('channel_application.channel', $direction);
+            } else {
+                // fallback for bulk query - sort by channel column directly
+                $query->orderBy('channel', $direction);
             }
-            // no fallback - skip sorting if join not available
         } elseif ($sortBy === 'total_application') {
             $query->orderBy('total_application', $direction);
         } elseif ($sortBy === 'total_reply') {
