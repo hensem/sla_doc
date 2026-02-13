@@ -576,7 +576,10 @@ class ChannelOnBoardService
         // FIXME: Comment this when move to Production
         $testingEmailsPath = storage_path('email_template/channel_emails_for_testing.php');
         if (file_exists($testingEmailsPath)) {
-            return include $testingEmailsPath;
+            $emails = include $testingEmailsPath;
+            if (is_array($emails) && $emails !== []) {
+                return $emails;
+            }
         }
 
         return $originalEmails;
