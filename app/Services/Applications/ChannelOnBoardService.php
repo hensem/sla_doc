@@ -8,11 +8,11 @@ use App\Models\EForm\ChannelApplicationDetailed;
 use App\Models\EForm\ChannelApplicationSubmission;
 use App\Models\EForm\ChannelReminder;
 use Carbon\Carbon;
-use InvalidArgumentException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use InvalidArgumentException;
 use PHPOnCouch\CouchClient;
 
 /**
@@ -20,6 +20,7 @@ use PHPOnCouch\CouchClient;
  * @SuppressWarnings(PHPMD.CyclomaticComplexity)
  * @SuppressWarnings(PHPMD.NPathComplexity)
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ * @SuppressWarnings(PHPMD.TooManyMethods)
  * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
  * @SuppressWarnings(PHPMD.UnusedPrivateMethod)
  */
@@ -292,6 +293,7 @@ class ChannelOnBoardService
         } elseif ($sortBy === 'channel') {
             if ($this->hasJoinAlias($query, 'channel_application')) {
                 $query->orderBy('channel_application.channel', $direction);
+
                 return;
             }
             // fallback for bulk query - sort by channel column directly

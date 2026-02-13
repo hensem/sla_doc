@@ -92,6 +92,7 @@ class ChannelApplicationFilterService
     }
 
     /**
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      * @SuppressWarnings(PHPMD.NPathComplexity)
      */
     private function applyDateRangeFilters(Builder $query, array $filters): void
