@@ -73,6 +73,7 @@ class ChannelApplicationFilterService
         // Filter on direct fields
         $directFilters = [
             'channel' => 'channel_application.channel',
+            'country' => 'channel_application.country',
             'onboard_country' => 'channel_application.country',
             'channel_status' => 'channel_application.ob_status',
             'merchant_id' => 'channel_application.merchantID',
