@@ -121,5 +121,20 @@ class ChannelApplicationFilterService
                 $query->where('channel_application.import_date', '<=', $filters['onboard_date']['to'].' 23:59:59');
             }
         }
+
+        // Handle SLA range filter
+        // SLA = DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date)
+        if (! empty($filters['sla']) && is_array($filters['sla'])) {
+            if (isset($filters['sla']['min'])) {
+                $query->whereHas('submission', function ($q) use ($filters) {
+                    $q->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) >= ?', [(int) $filters['sla']['min']]);
+                });
+            }
+            if (isset($filters['sla']['max'])) {
+                $query->whereHas('submission', function ($q) use ($filters) {
+                    $q->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) <= ?', [(int) $filters['sla']['max']]);
+                });
+            }
+        }
     }
 }
