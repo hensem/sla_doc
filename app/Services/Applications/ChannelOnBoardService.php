@@ -8,6 +8,7 @@ use App\Models\EForm\ChannelApplicationDetailed;
 use App\Models\EForm\ChannelApplicationSubmission;
 use App\Models\EForm\ChannelReminder;
 use Carbon\Carbon;
+use InvalidArgumentException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -18,6 +19,7 @@ use PHPOnCouch\CouchClient;
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  * @SuppressWarnings(PHPMD.CyclomaticComplexity)
  * @SuppressWarnings(PHPMD.NPathComplexity)
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
  * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
  * @SuppressWarnings(PHPMD.UnusedPrivateMethod)
  */
@@ -148,14 +150,14 @@ class ChannelOnBoardService
     private function applyBulkSortingFromRequest(Builder $query, Request $request): void
     {
         $order = $request->input('order');
-        
+
         if (empty($order)) {
             return;
         }
 
         // Reject array format - only accept object format
         if (is_array($order) && isset($order[0])) {
-            throw new \InvalidArgumentException('Order parameter must be an object, not an array. Only single column sorting is supported.');
+            throw new InvalidArgumentException('Order parameter must be an object, not an array. Only single column sorting is supported.');
         }
 
         // Accept object format with 'by' key
@@ -290,10 +292,10 @@ class ChannelOnBoardService
         } elseif ($sortBy === 'channel') {
             if ($this->hasJoinAlias($query, 'channel_application')) {
                 $query->orderBy('channel_application.channel', $direction);
-            } else {
-                // fallback for bulk query - sort by channel column directly
-                $query->orderBy('channel', $direction);
+                return;
             }
+            // fallback for bulk query - sort by channel column directly
+            $query->orderBy('channel', $direction);
         } elseif ($sortBy === 'total_application') {
             $query->orderBy('total_application', $direction);
         } elseif ($sortBy === 'total_reply') {
@@ -353,13 +355,13 @@ class ChannelOnBoardService
 
         $this->filter->applySubmissionIdFilter($query);
         $this->filter->applySingleFilters($query, $request->input('filter', []));
-        
+
         $order = $request->input('order');
-        
+
         if (! empty($order)) {
             // Reject array format - only accept object format
             if (is_array($order) && isset($order[0])) {
-                throw new \InvalidArgumentException('Order parameter must be an object, not an array. Only single column sorting is supported.');
+                throw new InvalidArgumentException('Order parameter must be an object, not an array. Only single column sorting is supported.');
             }
 
             // Accept object format with 'by' key

@@ -91,6 +91,9 @@ class ChannelApplicationFilterService
         }
     }
 
+    /**
+     * @SuppressWarnings(PHPMD.NPathComplexity)
+     */
     private function applyDateRangeFilters(Builder $query, array $filters): void
     {
         // Handle submission_date range filter

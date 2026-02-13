@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use PHPOnCouch\Exceptions\CouchException;
 use PHPOnCouch\Exceptions\CouchNotFoundException;
+use RuntimeException;
 use stdClass;
 
 /**
@@ -65,7 +66,7 @@ class ChannelSlaController extends ApplicationBaseController
                         ->exists();
 
                     if ($hasActiveManual) {
-                        throw new \RuntimeException('manual_reminder_exists');
+                        throw new RuntimeException('manual_reminder_exists');
                     }
                 }
 
@@ -94,7 +95,7 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json($response);
 
         } catch (\Exception $e) {
-            if ($e instanceof \RuntimeException && $e->getMessage() === 'manual_reminder_exists') {
+            if ($e instanceof RuntimeException && $e->getMessage() === 'manual_reminder_exists') {
                 return $this->errorResponse('only 1 reminder of type manual is allow for each channel', 400);
             }
 
@@ -139,7 +140,7 @@ class ChannelSlaController extends ApplicationBaseController
                         ->exists();
 
                     if ($hasActiveManual) {
-                        throw new \RuntimeException('manual_reminder_exists');
+                        throw new RuntimeException('manual_reminder_exists');
                     }
                 }
 
@@ -155,7 +156,7 @@ class ChannelSlaController extends ApplicationBaseController
             return response()->json($response);
 
         } catch (\Exception $e) {
-            if ($e instanceof \RuntimeException && $e->getMessage() === 'manual_reminder_exists') {
+            if ($e instanceof RuntimeException && $e->getMessage() === 'manual_reminder_exists') {
                 $channel = $channelForError ?? 'unknown';
 
                 return $this->errorResponse("Manual reminder for channel {$channel} already exists", 400);
@@ -430,21 +431,6 @@ class ChannelSlaController extends ApplicationBaseController
             ->table('channel_reminders')
             ->where('reminder_id', $reminderId)
             ->first();
-    }
-
-    private function hasExistingManualReminder(array $validated, string $channel, int $reminderId): bool
-    {
-        if (($validated['type'] ?? null) !== 'manual') {
-            return false;
-        }
-
-        return \DB::connection('rds_eform')
-            ->table('channel_reminders')
-            ->where('channel', $channel)
-            ->where('type', 'manual')
-            ->where('status', 'active')
-            ->where('reminder_id', '!=', $reminderId)
-            ->exists();
     }
 
     private function updateReminderRecord(int $reminderId, array $validated, string $modifierEmail): void
