@@ -644,7 +644,10 @@ class ChannelOnBoardService
         try {
             if ($channelReminder && $channelReminder->body) {
                 $templateContent = $channelReminder->body;
-            } else {
+                $source = 'database';
+            }
+
+            if (! isset($templateContent)) {
                 $templatePath = storage_path('email_template/urgent_reminder.txt');
 
                 if (! file_exists($templatePath)) {
@@ -654,10 +657,11 @@ class ChannelOnBoardService
                 }
 
                 $templateContent = file_get_contents($templatePath);
+                $source = 'file';
             }
 
             Log::info('Template loaded successfully', [
-                'source' => ($channelReminder && $channelReminder->body) ? 'database' : 'file',
+                'source' => $source,
                 'content_length' => strlen($templateContent),
             ]);
 
