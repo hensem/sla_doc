@@ -454,7 +454,6 @@ class ChannelOnBoardService
                 'code' => 200,
                 'message' => $emailResult['message'],
                 'submission_batch' => $submissionBatch,
-                'sla' => $sla,
                 'channel' => $submission->channel,
                 'recipients' => $emailResult['recipients'],
             ];
