@@ -230,7 +230,7 @@ class ChannelOnBoardService
             $query->orderBy('country', $direction);
         } elseif ($sortBy === 'submission_id') {
             if ($this->hasJoinAlias($query, 'channel_application')) {
-                $query->orderBy('channel_application.ca_id', $direction);
+                $query->orderBy('channel_application.submission_id', $direction);
 
                 return;
             }
