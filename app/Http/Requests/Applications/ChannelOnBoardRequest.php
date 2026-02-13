@@ -37,7 +37,7 @@ class ChannelOnBoardRequest extends FormRequest
         $allowedFilters = [
             'submission_id', 'submission_date', 'last_reply_date', 'submission_status',
             'channel', 'country', 'channel_status', 'merchant_id', 'onboard_date',
-            'company_type', 'application_id', 'sla', 'total_reply', 'total_application',
+            'company_type', 'application_id', 'parent_mid', 'sla', 'total_reply', 'total_application',
         ];
 
         $filters = $this->input('filter', []);
@@ -101,6 +101,7 @@ class ChannelOnBoardRequest extends FormRequest
             'filter.onboard_date.from' => 'nullable|date',
             'filter.onboard_date.to' => $this->dateRangeRule('filter.onboard_date.from', 'The onboard date range must not exceed 1 year.'),
             'filter.company_type' => 'nullable|string|max:50',
+            'filter.parent_mid' => 'nullable|string|max:50',
             'filter.sla' => 'nullable|array',
             'filter.sla.min' => 'nullable|integer|min:0',
             'filter.sla.max' => 'nullable|integer|min:0',
