@@ -11,15 +11,6 @@ class SendUrgentReminderRequest extends FormRequest
         return true;
     }
 
-    protected function prepareForValidation(): void
-    {
-        if (! $this->has('submission_id') && $this->has('submission_batch')) {
-            $this->merge([
-                'submission_id' => $this->input('submission_batch'),
-            ]);
-        }
-    }
-
     public function rules(): array
     {
         return [

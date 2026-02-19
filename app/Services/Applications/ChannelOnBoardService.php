@@ -452,7 +452,7 @@ class ChannelOnBoardService
             if (trim($submissionBatch) === '') {
                 return [
                     'code' => 400,
-                    'message' => 'submission_batch parameter is required',
+                    'message' => 'submission_id parameter is required',
                 ];
             }
 

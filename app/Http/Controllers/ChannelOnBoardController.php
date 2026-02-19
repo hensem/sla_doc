@@ -290,7 +290,6 @@ class ChannelOnBoardController extends ApplicationBaseController
         try {
             $validated = $request->validated();
             $table = $validated['table'];
-            $onboardType = $validated['onboard_type'];
 
             $sessionKey = $table === 'submission' ? 'export_submission' : 'export_application';
             $filter = session("{$sessionKey}_filter", []);
