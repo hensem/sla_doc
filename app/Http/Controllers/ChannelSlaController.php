@@ -332,15 +332,9 @@ class ChannelSlaController extends ApplicationBaseController
                 return $this->errorResponse('Failed to delete channel SLA configuration', 500);
             }
 
-            $response = [
-                'data' => [
-                    'code' => 'SUCCESS',
-                    'message' => 'Success.',
-                    'body' => [
-                        'reminder_id' => $reminderId,
-                    ],
-                ],
-            ];
+            $response = $this->formatResponseBody([
+                'reminder_id' => $reminderId,
+            ]);
 
             $this->logResponse('Delete channel SLA configuration response.', $response);
 
