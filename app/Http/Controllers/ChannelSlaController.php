@@ -181,7 +181,7 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Get channel list request.');
 
         try {
-            $parameter = (string) $request->validated('onboard_type');
+            $parameter = (string) $request->validated()['onboard_type'];
 
             $docs = CouchDb::connection('cdb_master')->find(
                 ['onboard_setting.onboard_type' => $parameter],
