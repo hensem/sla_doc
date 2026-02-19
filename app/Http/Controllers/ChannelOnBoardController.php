@@ -310,22 +310,16 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ], 400);
             }
 
-            if ($table === 'submission') {
-                $filter = session('export_submission_filter', []);
-                $order = session('export_submission_order', []);
-            } else {
-                $filter = session('export_application_filter', []);
-                $order = session('export_application_order', []);
-            }
+            $sessionKey = $table === 'submission' ? 'export_submission' : 'export_application';
+            $filter = session("{$sessionKey}_filter", []);
+            $order = session("{$sessionKey}_order", []);
 
             $mockRequest = new ChannelOnBoardRequest;
             $mockRequest->merge(['filter' => $filter, 'order' => $order]);
 
-            if ($table === 'submission') {
-                $data = $this->channelOnBoardSvc->exportBulkSubmission($mockRequest);
-            } else {
-                $data = $this->channelOnBoardSvc->exportApplicationList($mockRequest);
-            }
+            $data = $table === 'submission'
+                ? $this->channelOnBoardSvc->exportBulkSubmission($mockRequest)
+                : $this->channelOnBoardSvc->exportApplicationList($mockRequest);
 
             $timestamp = date('YmdHis');
             $csvFilename = "{$table}_export_{$timestamp}.csv";
@@ -363,23 +357,5 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ],
             ], 500);
         }
-    }
-
-    private function generateCsvContent(array $data): string
-    {
-        $output = fopen('php://temp', 'r+');
-
-        if (! empty($data)) {
-            fputcsv($output, array_keys($data[0]));
-            foreach ($data as $row) {
-                fputcsv($output, $row);
-            }
-        }
-
-        rewind($output);
-        $content = stream_get_contents($output);
-        fclose($output);
-
-        return $content;
     }
 }

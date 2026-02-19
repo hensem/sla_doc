@@ -112,6 +112,9 @@ class ChannelSlaController extends ApplicationBaseController
 
     /**
      * Update channel SLA configuration
+     *
+     * @SuppressWarnings(PHPMD.NPathComplexity)
+     * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      */
     public function update(UpdateChannelSlaRequest $request): JsonResponse
     {
