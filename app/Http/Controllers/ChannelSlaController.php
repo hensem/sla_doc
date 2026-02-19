@@ -96,7 +96,7 @@ class ChannelSlaController extends ApplicationBaseController
 
         } catch (\Exception $e) {
             if ($e instanceof RuntimeException && $e->getMessage() === 'manual_reminder_exists') {
-                return $this->errorResponse('only 1 reminder of type manual is allow for each channel', 400);
+                return $this->errorResponse('only 1 reminder of type manual is allowed for each channel', 400);
             }
 
             $this->logError($request, 'Error creating channel SLA configuration', [
