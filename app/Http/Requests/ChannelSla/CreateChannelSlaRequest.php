@@ -14,7 +14,7 @@ class CreateChannelSlaRequest extends ChannelSlaFormRequest
             'reminder_days' => [
                 'required',
                 'integer',
-                Rule::when($this->input('type') === 'manual', ['min:0'], ['min:1']),
+                Rule::when($this->input('type') === 'manual', ['in:0'], ['min:1']),
             ],
             'title' => ['required', 'string'],
             'subject' => ['required', 'string'],
