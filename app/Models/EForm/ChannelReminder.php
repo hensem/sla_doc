@@ -15,4 +15,6 @@ class ChannelReminder extends Model
     public $incrementing = true;
 
     public $timestamps = false;
+
+    protected $guarded = ['reminder_id'];
 }
