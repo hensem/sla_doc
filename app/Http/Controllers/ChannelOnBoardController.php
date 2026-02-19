@@ -314,11 +314,22 @@ class ChannelOnBoardController extends ApplicationBaseController
 
             return response()->stream(function () use ($data) {
                 $handle = fopen('php://output', 'w');
+                $sanitize = static function ($value) {
+                    if (is_array($value) || is_object($value)) {
+                        $value = json_encode($value, JSON_UNESCAPED_UNICODE);
+                    }
+                    $value = (string) $value;
+                    if ($value !== '' && preg_match('/^[=+\-@]/', $value)) {
+                        $value = "'".$value;
+                    }
+
+                    return $value;
+                };
 
                 if (! empty($data)) {
                     fputcsv($handle, array_keys($data[0]));
                     foreach ($data as $row) {
-                        fputcsv($handle, $row);
+                        fputcsv($handle, array_map($sanitize, $row));
                     }
                 }
 
