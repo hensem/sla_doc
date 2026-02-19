@@ -323,7 +323,7 @@ class ChannelOnBoardService
             }
 
             return [
-                'submission_id' => $item->submission_id,
+                'submission_id' => (string) $item->submission_id,
                 'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
                 'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
                 'sla' => ($sla === null || $sla === 0) ? '-' : $sla,
@@ -424,7 +424,7 @@ class ChannelOnBoardService
                 'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
                 'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
                 'sla' => ($sla === null || $sla === 0) ? '-' : $sla,
-                'submission_id' => $item->submission_id,
+                'submission_id' => (string) $item->submission_id,
                 'application_id' => $item->eform_appid,
                 'channel_status' => $item->ob_status,
                 'parent_mid' => $item->parent_mid,
@@ -770,7 +770,7 @@ class ChannelOnBoardService
             }
 
             return [
-                'submission_id' => $item->submission_id,
+                'submission_id' => (string) $item->submission_id,
                 'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
                 'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
                 'sla' => ($sla === null || $sla === 0) ? '-' : $sla,
@@ -803,7 +803,7 @@ class ChannelOnBoardService
                 'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
                 'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
                 'sla' => ($sla === null || $sla === 0) ? '-' : $sla,
-                'submission_id' => $item->submission_id,
+                'submission_id' => (string) $item->submission_id,
                 'application_id' => $item->eform_appid,
                 'channel_status' => $item->ob_status,
                 'parent_mid' => $item->parent_mid,
