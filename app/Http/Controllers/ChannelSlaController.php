@@ -362,10 +362,7 @@ class ChannelSlaController extends ApplicationBaseController
         try {
             $reminderId = (int) $request->validated()['reminder_id'];
 
-            $reminder = \DB::connection('rds_eform')
-                ->table('channel_reminders')
-                ->where('reminder_id', $reminderId)
-                ->first();
+            $reminder = $this->getReminderById($reminderId);
 
             if (! $reminder) {
                 return $this->errorResponse('Reminder not found', 404);
