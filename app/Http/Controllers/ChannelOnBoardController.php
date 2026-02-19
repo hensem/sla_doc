@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Http\Requests\Applications\ChannelOnBoardRequest;
 use App\Http\Requests\Applications\ExportSubmissionDataRequest;
+use App\Http\Requests\Applications\ExportTableRequest;
 use App\Http\Requests\Applications\SendUrgentReminderRequest;
 use Exception;
 use stdClass;
@@ -279,36 +280,17 @@ class ChannelOnBoardController extends ApplicationBaseController
     /**
      * Export table data as CSV (optionally zipped).
      *
-     * @param  \Illuminate\Http\Request  $request  The HTTP request instance.
+     * @param  ExportTableRequest  $request  The HTTP request instance.
      * @return \Symfony\Component\HttpFoundation\StreamedResponse CSV or ZIP file download.
      */
-    public function exportTable(\Illuminate\Http\Request $request)
+    public function exportTable(ExportTableRequest $request)
     {
         $this->logRequest($request, 'Export table request.');
 
         try {
-            $table = $request->input('table');
-            $onboardType = $request->input('onboard_type');
-
-            if (! in_array($table, ['submission', 'application'])) {
-                return response()->json([
-                    'data' => [
-                        'code' => 'ERROR',
-                        'message' => 'Invalid table parameter. Must be "submission" or "application".',
-                        'body' => new stdClass,
-                    ],
-                ], 400);
-            }
-
-            if ($onboardType !== 'manual') {
-                return response()->json([
-                    'data' => [
-                        'code' => 'ERROR',
-                        'message' => 'Invalid onboard_type parameter. Must be "manual".',
-                        'body' => new stdClass,
-                    ],
-                ], 400);
-            }
+            $validated = $request->validated();
+            $table = $validated['table'];
+            $onboardType = $validated['onboard_type'];
 
             $sessionKey = $table === 'submission' ? 'export_submission' : 'export_application';
             $filter = session("{$sessionKey}_filter", []);
