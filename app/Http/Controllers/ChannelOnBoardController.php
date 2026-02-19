@@ -21,6 +21,10 @@ class ChannelOnBoardController extends ApplicationBaseController
     {
         $this->logRequest($request, 'Bulk application submission request.');
         try {
+            // Store filter and order in session for export
+            session(['export_submission_filter' => $request->input('filter', [])]);
+            session(['export_submission_order' => $request->input('order', [])]);
+
             $data = $this->channelOnBoardSvc->getBulkApplicationSubmission($request);
             $this->logResponse('Bulk application submission response.', $data);
 
@@ -50,6 +54,10 @@ class ChannelOnBoardController extends ApplicationBaseController
     {
         $this->logRequest($request, 'Channel application list request.');
         try {
+            // Store filter and order in session for export
+            session(['export_application_filter' => $request->input('filter', [])]);
+            session(['export_application_order' => $request->input('order', [])]);
+
             $data = $this->channelOnBoardSvc->getChannelApplicationList($request);
             $this->logResponse('Channel application list response.', $data);
 
@@ -266,5 +274,112 @@ class ChannelOnBoardController extends ApplicationBaseController
                 'message' => 'An error occurred while exporting submission data.',
             ], 500);
         }
+    }
+
+    /**
+     * Export table data as CSV (optionally zipped).
+     *
+     * @param  \Illuminate\Http\Request  $request  The HTTP request instance.
+     * @return \Symfony\Component\HttpFoundation\StreamedResponse CSV or ZIP file download.
+     */
+    public function exportTable(\Illuminate\Http\Request $request)
+    {
+        $this->logRequest($request, 'Export table request.');
+
+        try {
+            $table = $request->input('table');
+            $onboardType = $request->input('onboard_type');
+
+            if (! in_array($table, ['submission', 'application'])) {
+                return response()->json([
+                    'data' => [
+                        'code' => 'ERROR',
+                        'message' => 'Invalid table parameter. Must be "submission" or "application".',
+                        'body' => new stdClass,
+                    ],
+                ], 400);
+            }
+
+            if ($onboardType !== 'manual') {
+                return response()->json([
+                    'data' => [
+                        'code' => 'ERROR',
+                        'message' => 'Invalid onboard_type parameter. Must be "manual".',
+                        'body' => new stdClass,
+                    ],
+                ], 400);
+            }
+
+            if ($table === 'submission') {
+                $filter = session('export_submission_filter', []);
+                $order = session('export_submission_order', []);
+            } else {
+                $filter = session('export_application_filter', []);
+                $order = session('export_application_order', []);
+            }
+
+            $mockRequest = new ChannelOnBoardRequest;
+            $mockRequest->merge(['filter' => $filter, 'order' => $order]);
+
+            if ($table === 'submission') {
+                $data = $this->channelOnBoardSvc->exportBulkSubmission($mockRequest);
+            } else {
+                $data = $this->channelOnBoardSvc->exportApplicationList($mockRequest);
+            }
+
+            $timestamp = date('YmdHis');
+            $csvFilename = "{$table}_export_{$timestamp}.csv";
+
+            $headers = [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => "attachment; filename=\"{$csvFilename}\"",
+                'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            ];
+
+            return response()->stream(function () use ($data) {
+                $handle = fopen('php://output', 'w');
+
+                if (! empty($data)) {
+                    fputcsv($handle, array_keys($data[0]));
+                    foreach ($data as $row) {
+                        fputcsv($handle, $row);
+                    }
+                }
+
+                fclose($handle);
+            }, 200, $headers);
+
+        } catch (Exception $e) {
+            $this->logError($request, 'Error exporting table', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'data' => [
+                    'code' => 'ERROR',
+                    'message' => 'An error occurred while exporting table data.',
+                    'body' => new stdClass,
+                ],
+            ], 500);
+        }
+    }
+
+    private function generateCsvContent(array $data): string
+    {
+        $output = fopen('php://temp', 'r+');
+
+        if (! empty($data)) {
+            fputcsv($output, array_keys($data[0]));
+            foreach ($data as $row) {
+                fputcsv($output, $row);
+            }
+        }
+
+        rewind($output);
+        $content = stream_get_contents($output);
+        fclose($output);
+
+        return $content;
     }
 }

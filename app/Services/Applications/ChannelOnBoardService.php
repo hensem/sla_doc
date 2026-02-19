@@ -754,4 +754,66 @@ class ChannelOnBoardService
             return "Error loading template: {$e->getMessage()}";
         }
     }
+
+    public function exportBulkSubmission(Request $request): array
+    {
+        $query = $this->buildBulkQuery();
+        $this->applyBulkFilters($query, $request);
+        $this->applyBulkSortingFromRequest($query, $request);
+
+        $items = $query->get();
+
+        return collect($items)->map(function ($item) {
+            $sla = null;
+            if ($item->submission_date && $item->last_reply_date) {
+                $sla = (int) floor($item->submission_date->diffInDays($item->last_reply_date, false));
+            }
+
+            return [
+                'submission_id' => $item->submission_id,
+                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
+                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
+                'sla' => ($sla === null || $sla === 0) ? '-' : $sla,
+                'total_reply' => $item->total_reply,
+                'total_application' => $item->total_application,
+                'submission_status' => $item->submission_status,
+                'channel' => $item->channel,
+                'country' => $item->country,
+            ];
+        })->toArray();
+    }
+
+    public function exportApplicationList(Request $request): array
+    {
+        $query = $this->buildApplicationQuery();
+        $this->filter->applySubmissionIdFilter($query);
+        $this->filter->applySingleFilters($query, $request->input('filter', []));
+
+        $order = $request->input('order');
+        if (! empty($order) && is_array($order) && isset($order['by'])) {
+            $this->applySorting($query, [$order]);
+        }
+
+        $items = $query->get();
+
+        return collect($items)->map(function ($item) {
+            $sla = $item->sla;
+
+            return [
+                'submission_date' => $item->submission_date ? $item->submission_date->format('Y-m-d H:i:s') : null,
+                'last_reply_date' => $item->last_reply_date ? $item->last_reply_date->format('Y-m-d H:i:s') : null,
+                'sla' => ($sla === null || $sla === 0) ? '-' : $sla,
+                'submission_id' => $item->submission_id,
+                'application_id' => $item->eform_appid,
+                'channel_status' => $item->ob_status,
+                'parent_mid' => $item->parent_mid,
+                'merchant_id' => $item->merchantID,
+                'channel' => $item->channel,
+                'onboard_id' => null,
+                'onboard_date' => $item->import_date ? $item->import_date->format('Y-m-d H:i:s') : null,
+                'country' => $item->country,
+                'company_type' => $item->company_type,
+            ];
+        })->toArray();
+    }
 }
