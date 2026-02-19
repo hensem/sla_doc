@@ -233,7 +233,7 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Get channel SLA new request.');
 
         try {
-            $channel = (string) $request->validated('channel');
+            $channel = (string) $request->validated()['channel'];
 
             // Get breach value and SLA_PIC from CouchDB channel_settings document
             $breach = null;
