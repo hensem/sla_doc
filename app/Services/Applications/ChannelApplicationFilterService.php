@@ -97,32 +97,30 @@ class ChannelApplicationFilterService
      */
     private function applyDateRangeFilters(Builder $query, array $filters): void
     {
-        // Handle submission_date range filter
-        if (! empty($filters['submission_date']) && is_array($filters['submission_date'])) {
-            if (! empty($filters['submission_date']['from'])) {
-                $query->whereHas('submission', function ($q) use ($filters) {
-                    $q->where('submission_date', '>=', $filters['submission_date']['from'].' 00:00:00');
-                });
-            }
-            if (! empty($filters['submission_date']['to'])) {
-                $query->whereHas('submission', function ($q) use ($filters) {
-                    $q->where('submission_date', '<=', $filters['submission_date']['to'].' 23:59:59');
-                });
-            }
-        }
+        // Handle submission_date and last_reply_date range filters
+        $hasSubmissionFilters = (! empty($filters['submission_date']) && is_array($filters['submission_date']))
+            || (! empty($filters['last_reply_date']) && is_array($filters['last_reply_date']));
 
-        // Handle last_reply_date range filter
-        if (! empty($filters['last_reply_date']) && is_array($filters['last_reply_date'])) {
-            if (! empty($filters['last_reply_date']['from'])) {
-                $query->whereHas('submission', function ($q) use ($filters) {
-                    $q->where('last_reply_date', '>=', $filters['last_reply_date']['from'].' 00:00:00');
-                });
-            }
-            if (! empty($filters['last_reply_date']['to'])) {
-                $query->whereHas('submission', function ($q) use ($filters) {
-                    $q->where('last_reply_date', '<=', $filters['last_reply_date']['to'].' 23:59:59');
-                });
-            }
+        if ($hasSubmissionFilters) {
+            $query->whereHas('submission', function ($q) use ($filters) {
+                if (! empty($filters['submission_date']) && is_array($filters['submission_date'])) {
+                    if (! empty($filters['submission_date']['from'])) {
+                        $q->where('submission_date', '>=', $filters['submission_date']['from'].' 00:00:00');
+                    }
+                    if (! empty($filters['submission_date']['to'])) {
+                        $q->where('submission_date', '<=', $filters['submission_date']['to'].' 23:59:59');
+                    }
+                }
+
+                if (! empty($filters['last_reply_date']) && is_array($filters['last_reply_date'])) {
+                    if (! empty($filters['last_reply_date']['from'])) {
+                        $q->where('last_reply_date', '>=', $filters['last_reply_date']['from'].' 00:00:00');
+                    }
+                    if (! empty($filters['last_reply_date']['to'])) {
+                        $q->where('last_reply_date', '<=', $filters['last_reply_date']['to'].' 23:59:59');
+                    }
+                }
+            });
         }
 
         // Handle onboard_date range filter
@@ -138,16 +136,14 @@ class ChannelApplicationFilterService
         // Handle SLA range filter
         // SLA = DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date)
         if (! empty($filters['sla']) && is_array($filters['sla'])) {
-            if (isset($filters['sla']['min'])) {
-                $query->whereHas('submission', function ($q) use ($filters) {
+            $query->whereHas('submission', function ($q) use ($filters) {
+                if (isset($filters['sla']['min'])) {
                     $q->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) >= ?', [(int) $filters['sla']['min']]);
-                });
-            }
-            if (isset($filters['sla']['max'])) {
-                $query->whereHas('submission', function ($q) use ($filters) {
+                }
+                if (isset($filters['sla']['max'])) {
                     $q->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) <= ?', [(int) $filters['sla']['max']]);
-                });
-            }
+                }
+            });
         }
     }
 }
