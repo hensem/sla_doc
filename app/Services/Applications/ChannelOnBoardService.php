@@ -120,30 +120,30 @@ class ChannelOnBoardService
     private function applySlaFilter(Builder $query, array $value): void
     {
         // SLA = DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date)
-        if (isset($value['min'])) {
+        if (isset($value['min']) && is_numeric($value['min'])) {
             $query->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) >= ?', [(int) $value['min']]);
         }
-        if (isset($value['max'])) {
+        if (isset($value['max']) && is_numeric($value['max'])) {
             $query->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) <= ?', [(int) $value['max']]);
         }
     }
 
     private function applyTotalReplyFilter(Builder $query, array $value): void
     {
-        if (isset($value['min'])) {
+        if (isset($value['min']) && is_numeric($value['min'])) {
             $query->where('total_reply', '>=', (int) $value['min']);
         }
-        if (isset($value['max'])) {
+        if (isset($value['max']) && is_numeric($value['max'])) {
             $query->where('total_reply', '<=', (int) $value['max']);
         }
     }
 
     private function applyTotalApplicationFilter(Builder $query, array $value): void
     {
-        if (isset($value['min'])) {
+        if (isset($value['min']) && is_numeric($value['min'])) {
             $query->where('total_application', '>=', (int) $value['min']);
         }
-        if (isset($value['max'])) {
+        if (isset($value['max']) && is_numeric($value['max'])) {
             $query->where('total_application', '<=', (int) $value['max']);
         }
     }
