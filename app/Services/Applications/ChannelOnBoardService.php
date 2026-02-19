@@ -469,7 +469,7 @@ class ChannelOnBoardService
             // Check if total_application is 0
             if ($submission->total_application == 0) {
                 return [
-                    'code' => 200,
+                    'code' => 404,
                     'message' => 'No application found',
                 ];
             }
