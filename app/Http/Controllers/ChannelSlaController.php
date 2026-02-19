@@ -304,7 +304,7 @@ class ChannelSlaController extends ApplicationBaseController
 
         try {
             $modifierEmail = $this->currentUserEmail($request);
-            $reminderId = (int) $request->validated('reminder_id');
+            $reminderId = (int) $request->validated()['reminder_id'];
 
             $existingReminder = \DB::connection('rds_eform')
                 ->table('channel_reminders')
@@ -366,7 +366,7 @@ class ChannelSlaController extends ApplicationBaseController
         $this->logRequest($request, 'Get reminder email request.');
 
         try {
-            $reminderId = (int) $request->validated('reminder_id');
+            $reminderId = (int) $request->validated()['reminder_id'];
 
             $reminder = \DB::connection('rds_eform')
                 ->table('channel_reminders')
