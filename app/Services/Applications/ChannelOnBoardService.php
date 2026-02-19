@@ -518,11 +518,11 @@ class ChannelOnBoardService
 
         if (! $submission->last_reply_date) {
             // If last_reply_date is null, calculate difference between today and submission_date
-            return (int) floor($submission->submission_date->diffInDays(Carbon::now(), false));
+            return max(0, (int) floor($submission->submission_date->diffInDays(Carbon::now(), false)));
         }
 
         // If last_reply_date is not null, calculate difference between last_reply_date and submission_date
-        return (int) floor($submission->submission_date->diffInDays($submission->last_reply_date, false));
+        return max(0, (int) floor($submission->submission_date->diffInDays($submission->last_reply_date, false)));
     }
 
     /**
