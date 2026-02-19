@@ -522,7 +522,7 @@ class ChannelOnBoardService
         }
 
         // If last_reply_date is not null, calculate difference between last_reply_date and submission_date
-        return max(0, (int) floor($submission->submission_date->diffInDays($submission->last_reply_date, false)));
+        return (int) floor(abs($submission->submission_date->diffInDays($submission->last_reply_date, false)));
     }
 
     /**
