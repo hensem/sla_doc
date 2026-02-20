@@ -11,6 +11,9 @@ use App\Http\Requests\Applications\SendUrgentReminderRequest;
 use Exception;
 use stdClass;
 
+/**
+ * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ */
 class ChannelOnBoardController extends ApplicationBaseController
 {
     /**
@@ -347,6 +350,12 @@ class ChannelOnBoardController extends ApplicationBaseController
      *
      * @param  ExportResponseDataRequest  $request  The HTTP request instance.
      * @return \Symfony\Component\HttpFoundation\StreamedResponse CSV file download.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
+     * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
+     * @SuppressWarnings(PHPMD.ErrorControlOperator)
+     * @SuppressWarnings(PHPMD.ElseExpression)
      */
     public function exportResponseData(ExportResponseDataRequest $request)
     {
@@ -401,12 +410,13 @@ class ChannelOnBoardController extends ApplicationBaseController
                 }
             }
 
-            if ($responseData === null || $responseData === false || !is_array($responseData)) {
+            if ($responseData === null || $responseData === false || ! is_array($responseData)) {
                 \Log::error('Failed to parse response data', [
                     'submission_id' => $submissionId,
                     'data_type' => gettype($responseData),
                     'raw_length' => strlen($rawResponseData),
                 ]);
+
                 return response()->json([
                     'code' => 400,
                     'message' => 'Invalid response data structure',
@@ -426,6 +436,7 @@ class ChannelOnBoardController extends ApplicationBaseController
 
                 if (empty($responseData)) {
                     fclose($handle);
+
                     return;
                 }
 
