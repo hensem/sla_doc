@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Http\Requests\Applications\ChannelOnBoardRequest;
+use App\Http\Requests\Applications\ExportResponseDataRequest;
 use App\Http\Requests\Applications\ExportSubmissionDataRequest;
 use App\Http\Requests\Applications\ExportTableRequest;
 use App\Http\Requests\Applications\SendUrgentReminderRequest;
@@ -337,6 +338,145 @@ class ChannelOnBoardController extends ApplicationBaseController
                     'message' => 'An error occurred while exporting table data.',
                     'body' => new stdClass,
                 ],
+            ], 500);
+        }
+    }
+
+    /**
+     * Export response data as CSV file.
+     *
+     * @param  ExportResponseDataRequest  $request  The HTTP request instance.
+     * @return \Symfony\Component\HttpFoundation\StreamedResponse CSV file download.
+     */
+    public function exportResponseData(ExportResponseDataRequest $request)
+    {
+        $this->logRequest($request, 'Export response data request.');
+
+        try {
+            $submissionId = (int) $request->validated('submission_id');
+
+            $response = \DB::connection('rds_eform')
+                ->table('channel_application_response')
+                ->where('submission_id', $submissionId)
+                ->orderBy('response_id', 'desc')
+                ->first();
+
+            if (! $response) {
+                return response()->json([
+                    'code' => 404,
+                    'message' => 'Response not found',
+                ], 404);
+            }
+
+            $rawResponseData = $response->response_data;
+            if ($rawResponseData === null || $rawResponseData === '') {
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'No response data available',
+                ], 400);
+            }
+
+            $responseData = @unserialize($rawResponseData);
+            if ($responseData === false) {
+                $responseData = @json_decode($rawResponseData, true);
+            }
+
+            if (is_string($responseData)) {
+                $temp = @unserialize($responseData);
+                if ($temp !== false) {
+                    $responseData = $temp;
+                }
+            }
+
+            if (is_string($responseData)) {
+                $decoded = json_decode($responseData, true);
+                if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                    $responseData = $decoded;
+                } else {
+                    \Log::error('Failed to decode JSON from string', [
+                        'submission_id' => $submissionId,
+                        'json_error' => json_last_error_msg(),
+                        'string_preview' => substr($responseData, 0, 200),
+                    ]);
+                }
+            }
+
+            if ($responseData === null || $responseData === false || !is_array($responseData)) {
+                \Log::error('Failed to parse response data', [
+                    'submission_id' => $submissionId,
+                    'data_type' => gettype($responseData),
+                    'raw_length' => strlen($rawResponseData),
+                ]);
+                return response()->json([
+                    'code' => 400,
+                    'message' => 'Invalid response data structure',
+                ], 400);
+            }
+
+            $filename = "response_{$submissionId}_".date('YmdHis').'.csv';
+
+            $headers = [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+                'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            ];
+
+            return response()->stream(function () use ($responseData) {
+                $handle = fopen('php://output', 'w');
+
+                if (empty($responseData)) {
+                    fclose($handle);
+                    return;
+                }
+
+                $firstKey = array_key_first($responseData);
+                $isIndexed = is_int($firstKey);
+
+                if ($isIndexed) {
+                    $allKeys = [];
+                    foreach ($responseData as $record) {
+                        if (is_array($record)) {
+                            $allKeys = array_merge($allKeys, array_keys($record));
+                        }
+                    }
+                    $allKeys = array_unique($allKeys);
+
+                    fputcsv($handle, $allKeys);
+
+                    foreach ($responseData as $record) {
+                        if (is_array($record)) {
+                            $row = [];
+                            foreach ($allKeys as $key) {
+                                $value = $record[$key] ?? '';
+                                $row[] = is_array($value) ? json_encode($value) : $value;
+                            }
+                            fputcsv($handle, $row);
+                        }
+                    }
+                } else {
+                    $keys = array_keys($responseData);
+                    fputcsv($handle, $keys);
+
+                    $row = [];
+                    foreach ($keys as $key) {
+                        $value = $responseData[$key] ?? '';
+                        $row[] = is_array($value) ? json_encode($value) : $value;
+                    }
+                    fputcsv($handle, $row);
+                }
+
+                fclose($handle);
+            }, 200, $headers);
+
+        } catch (Exception $e) {
+            $this->logError($request, 'Error exporting response data', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'code' => 500,
+                'message' => 'An error occurred while exporting response data.',
             ], 500);
         }
     }

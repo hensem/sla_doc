@@ -163,6 +163,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
             Route::middleware(['throttle:60,1'])->group(function () {
                 Route::get('/get_submission_data/{submission_batch}', [ChannelOnBoardController::class, 'exportSubmissionData']);
                 Route::post('/export_table', [ChannelOnBoardController::class, 'exportTable']);
+                Route::post('/export_response_data', [ChannelOnBoardController::class, 'exportResponseData']);
             });
 
             // Must be last - catches all /get_sla_reminder_list/{channel}
