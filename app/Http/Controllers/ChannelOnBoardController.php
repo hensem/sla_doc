@@ -433,6 +433,17 @@ class ChannelOnBoardController extends ApplicationBaseController
 
             return response()->stream(function () use ($responseData) {
                 $handle = fopen('php://output', 'w');
+                $sanitize = static function ($value) {
+                    if (is_array($value) || is_object($value)) {
+                        $value = json_encode($value, JSON_UNESCAPED_UNICODE);
+                    }
+                    $value = (string) $value;
+                    if ($value !== '' && preg_match('/^[=+\-@]/', $value)) {
+                        $value = "'".$value;
+                    }
+
+                    return $value;
+                };
 
                 if (empty($responseData)) {
                     fclose($handle);
@@ -459,7 +470,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                             $row = [];
                             foreach ($allKeys as $key) {
                                 $value = $record[$key] ?? '';
-                                $row[] = is_array($value) ? json_encode($value) : $value;
+                                $row[] = $sanitize($value);
                             }
                             fputcsv($handle, $row);
                         }
@@ -471,7 +482,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                     $row = [];
                     foreach ($keys as $key) {
                         $value = $responseData[$key] ?? '';
-                        $row[] = is_array($value) ? json_encode($value) : $value;
+                        $row[] = $sanitize($value);
                     }
                     fputcsv($handle, $row);
                 }
