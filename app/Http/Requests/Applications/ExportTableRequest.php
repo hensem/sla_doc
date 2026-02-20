@@ -16,6 +16,8 @@ class ExportTableRequest extends FormRequest
         return [
             'table' => ['required', 'string', 'in:submission,application'],
             'onboard_type' => ['required', 'string', 'in:manual'],
+            'filter' => ['nullable', 'array'],
+            'order' => ['nullable', 'array'],
         ];
     }
 

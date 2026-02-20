@@ -22,10 +22,6 @@ class ChannelOnBoardController extends ApplicationBaseController
     {
         $this->logRequest($request, 'Bulk application submission request.');
         try {
-            // Store filter and order in session for export
-            session(['export_submission_filter' => $request->input('filter', [])]);
-            session(['export_submission_order' => $request->input('order', [])]);
-
             $data = $this->channelOnBoardSvc->getBulkApplicationSubmission($request);
             $this->logResponse('Bulk application submission response.', $data);
 
@@ -55,10 +51,6 @@ class ChannelOnBoardController extends ApplicationBaseController
     {
         $this->logRequest($request, 'Channel application list request.');
         try {
-            // Store filter and order in session for export
-            session(['export_application_filter' => $request->input('filter', [])]);
-            session(['export_application_order' => $request->input('order', [])]);
-
             $data = $this->channelOnBoardSvc->getChannelApplicationList($request);
             $this->logResponse('Channel application list response.', $data);
 
@@ -290,10 +282,8 @@ class ChannelOnBoardController extends ApplicationBaseController
         try {
             $validated = $request->validated();
             $table = $validated['table'];
-
-            $sessionKey = $table === 'submission' ? 'export_submission' : 'export_application';
-            $filter = session("{$sessionKey}_filter", []);
-            $order = session("{$sessionKey}_order", []);
+            $filter = $validated['filter'] ?? [];
+            $order = $validated['order'] ?? [];
 
             $mockRequest = new ChannelOnBoardRequest;
             $mockRequest->merge(['filter' => $filter, 'order' => $order]);
