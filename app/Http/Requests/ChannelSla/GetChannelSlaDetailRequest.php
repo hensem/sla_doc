@@ -4,7 +4,7 @@ namespace App\Http\Requests\ChannelSla;
 
 class GetChannelSlaDetailRequest extends ChannelSlaFormRequest
 {
-    protected function prepareForValidation()
+    protected function prepareForValidation(): void
     {
         $this->merge([
             'reminder_id' => $this->route('reminder_id'),
