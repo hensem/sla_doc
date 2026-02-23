@@ -499,7 +499,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                             }
                         }
                         $allKeys = array_unique($allKeys);
-                        fputcsv($handle, $allKeys);
+                        fputcsv($handle, array_map($sanitize, $allKeys));
 
                         foreach ($responseData as $record) {
                             if (is_array($record)) {
@@ -522,7 +522,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                     }
                 } else {
                     $keys = array_keys($responseData);
-                    fputcsv($handle, $keys);
+                    fputcsv($handle, array_map($sanitize, $keys));
 
                     $row = [];
                     foreach ($keys as $key) {
