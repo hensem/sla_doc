@@ -404,8 +404,7 @@ class ChannelOnBoardController extends ApplicationBaseController
         try {
             $submissionId = (int) $request->validated('submission_id');
 
-            $response = \DB::connection('rds_eform')
-                ->table('channel_application_response')
+            $response = \App\Models\EForm\ChannelApplicationResponse::query()
                 ->where('submission_id', $submissionId)
                 ->orderBy('response_id', 'desc')
                 ->first();
