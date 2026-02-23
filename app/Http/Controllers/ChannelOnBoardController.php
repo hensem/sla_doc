@@ -234,17 +234,10 @@ class ChannelOnBoardController extends ApplicationBaseController
 
             $filename = "submission_{$submissionBatch}_".date('YmdHis').'.csv';
 
-            // Debug: Log array structure
             \Log::debug('Submission data structure', [
                 'is_array' => is_array($submissionData),
                 'count' => count($submissionData),
                 'first_key' => array_key_first($submissionData),
-                'first_element_sample' => is_array($submissionData) && ! empty($submissionData) ? array_slice($submissionData, 0, 1, true) : null,
-            ]);
-
-            // Dump first 5 records for inspection
-            \Log::debug('First 5 submission records', [
-                'records' => array_slice($submissionData, 0, 5, true),
             ]);
 
             $headers = [
