@@ -493,24 +493,38 @@ class ChannelOnBoardController extends ApplicationBaseController
                 $isIndexed = is_int($firstKey);
 
                 if ($isIndexed) {
-                    $allKeys = [];
-                    foreach ($responseData as $record) {
-                        if (is_array($record)) {
-                            $allKeys = array_merge($allKeys, array_keys($record));
-                        }
-                    }
-                    $allKeys = array_unique($allKeys);
+                    // Check if first record has string keys (associative array)
+                    $firstRecord = reset($responseData);
+                    $hasStringKeys = $firstRecord && is_array($firstRecord) && !empty(array_filter(array_keys($firstRecord), 'is_string'));
 
-                    fputcsv($handle, $allKeys);
-
-                    foreach ($responseData as $record) {
-                        if (is_array($record)) {
-                            $row = [];
-                            foreach ($allKeys as $key) {
-                                $value = $record[$key] ?? '';
-                                $row[] = $sanitize($value);
+                    if ($hasStringKeys) {
+                        // Has string keys - write header
+                        $allKeys = [];
+                        foreach ($responseData as $record) {
+                            if (is_array($record)) {
+                                $allKeys = array_merge($allKeys, array_keys($record));
                             }
-                            fputcsv($handle, $row);
+                        }
+                        $allKeys = array_unique($allKeys);
+                        fputcsv($handle, $allKeys);
+
+                        foreach ($responseData as $record) {
+                            if (is_array($record)) {
+                                $row = [];
+                                foreach ($allKeys as $key) {
+                                    $value = $record[$key] ?? '';
+                                    $row[] = $sanitize($value);
+                                }
+                                fputcsv($handle, $row);
+                            }
+                        }
+                    } else {
+                        // Numeric keys only - no header
+                        foreach ($responseData as $record) {
+                            if (is_array($record)) {
+                                $row = array_map($sanitize, $record);
+                                fputcsv($handle, $row);
+                            }
                         }
                     }
                 } else {
