@@ -171,11 +171,26 @@ class ChannelOnBoardController extends ApplicationBaseController
             }
 
             if (is_string($submissionData)) {
+                // Try HTML entity decode first
+                $decoded = html_entity_decode($submissionData, ENT_QUOTES, 'UTF-8');
+                if ($decoded !== $submissionData) {
+                    $submissionData = $decoded;
+                }
+                
+                // Remove outer quotes if present
+                $submissionData = trim($submissionData);
+                if (preg_match('/^"(.*)"$/s', $submissionData, $matches)) {
+                    $submissionData = $matches[1];
+                }
+                
+                // Unescape escaped quotes
+                $submissionData = str_replace('\"', '"', $submissionData);
+                
                 $decodedData = json_decode($submissionData, true);
                 if (json_last_error() === JSON_ERROR_NONE) {
                     $submissionData = $decodedData;
                 } else {
-                    // Handle over-escaped JSON payloads, e.g. [[\"a\"]]
+                    // Try stripslashes as fallback
                     $normalizedData = stripslashes($submissionData);
                     $decodedNorm = json_decode($normalizedData, true);
                     if (json_last_error() === JSON_ERROR_NONE) {
@@ -187,14 +202,28 @@ class ChannelOnBoardController extends ApplicationBaseController
             }
 
             if (! is_array($submissionData) || empty($submissionData)) {
-                $this->logError($request, 'Invalid submission data', [
+                $errorDetails = [
                     'submission_batch' => $submissionBatch,
                     'data_type' => gettype($submissionData),
-                ]);
+                ];
+                
+                if (is_string($submissionData)) {
+                    $errorDetails['json_error'] = json_last_error_msg();
+                    $errorDetails['data_preview'] = substr($submissionData, 0, 100);
+                }
+                
+                $this->logError($request, 'Invalid submission data', $errorDetails);
+
+                $message = 'Invalid submission data';
+                if (! is_array($submissionData)) {
+                    $message .= ': Data is ' . gettype($submissionData) . ', expected array';
+                } elseif (empty($submissionData)) {
+                    $message .= ': Data is empty';
+                }
 
                 return response()->json([
                     'code' => 400,
-                    'message' => 'Invalid submission data',
+                    'message' => $message,
                 ], 400);
             }
 
