@@ -16,5 +16,16 @@ class ChannelReminder extends Model
 
     public $timestamps = false;
 
-    protected $guarded = ['reminder_id'];
+    protected $fillable = [
+        'channel',
+        'type',
+        'reminder_days',
+        'status',
+        'title',
+        'subject',
+        'body',
+        'modified_by',
+        'created_at',
+        'updated_at',
+    ];
 }
