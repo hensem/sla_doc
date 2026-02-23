@@ -253,6 +253,17 @@ class ChannelOnBoardController extends ApplicationBaseController
 
             return response()->stream(function () use ($submissionData, $headerRow) {
                 $handle = fopen('php://output', 'w');
+                $sanitize = static function ($value) {
+                    if (is_array($value) || is_object($value)) {
+                        $value = json_encode($value, JSON_UNESCAPED_UNICODE);
+                    }
+                    $value = (string) $value;
+                    if ($value !== '' && preg_match('/^[=+@-]/', $value)) {
+                        $value = "'".$value;
+                    }
+
+                    return $value;
+                };
 
                 // Check if indexed array (multiple records) or associative array (single record)
                 $firstKey = array_key_first($submissionData);
@@ -261,27 +272,25 @@ class ChannelOnBoardController extends ApplicationBaseController
                 if ($isIndexed) {
                     // Multiple records - write header if available
                     if ($headerRow) {
-                        fputcsv($handle, $headerRow);
+                        fputcsv($handle, array_map($sanitize, $headerRow));
                     }
 
                     // Write data rows
                     foreach ($submissionData as $record) {
                         if (is_array($record)) {
-                            $row = array_map(function ($value) {
-                                return is_array($value) ? json_encode($value) : $value;
-                            }, $record);
+                            $row = array_map($sanitize, $record);
                             fputcsv($handle, $row);
                         }
                     }
                 } else {
                     // Single record - keys as header, values as single row
                     $keys = array_keys($submissionData);
-                    fputcsv($handle, $keys);
+                    fputcsv($handle, array_map($sanitize, $keys));
 
                     $row = [];
                     foreach ($keys as $key) {
                         $value = $submissionData[$key] ?? '';
-                        $row[] = is_array($value) ? json_encode($value) : $value;
+                        $row[] = $sanitize($value);
                     }
                     fputcsv($handle, $row);
                 }
