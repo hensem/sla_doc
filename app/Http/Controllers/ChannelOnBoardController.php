@@ -84,9 +84,9 @@ class ChannelOnBoardController extends ApplicationBaseController
     {
         $this->logRequest($request, 'Send urgent reminder request.');
         try {
-            $submissionBatch = (string) $request->validated('submission_id');
+            $submissionId = (string) $request->validated('submission_id');
 
-            $data = $this->channelOnBoardSvc->sendUrgentReminder($submissionBatch);
+            $data = $this->channelOnBoardSvc->sendUrgentReminder($submissionId);
             $statusCode = (int) ($data['code'] ?? 200);
             $message = (string) ($data['message'] ?? 'Success.');
             unset($data['code'], $data['message']);
