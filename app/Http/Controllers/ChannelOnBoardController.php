@@ -312,7 +312,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                         $value = json_encode($value, JSON_UNESCAPED_UNICODE);
                     }
                     $value = (string) $value;
-                    if ($value !== '' && preg_match('/^[=+\-@]/', $value)) {
+                    if ($value !== '' && preg_match('/^[=+@-]/', $value)) {
                         $value = "'".$value;
                     }
 
@@ -438,7 +438,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                         $value = json_encode($value, JSON_UNESCAPED_UNICODE);
                     }
                     $value = (string) $value;
-                    if ($value !== '' && preg_match('/^[=+\-@]/', $value)) {
+                    if ($value !== '' && preg_match('/^[=+@-]/', $value)) {
                         $value = "'".$value;
                     }
 
