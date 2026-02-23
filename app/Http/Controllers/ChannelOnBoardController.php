@@ -171,7 +171,8 @@ class ChannelOnBoardController extends ApplicationBaseController
             }
 
             // Load CSV headers configuration
-            $csvHeaders = require storage_path('csv_headers/submission_data.php');
+            $csvHeadersPath = storage_path('csv_headers/submission_data.php');
+            $csvHeaders = file_exists($csvHeadersPath) ? require $csvHeadersPath : [];
             $channel = $submission->channel ?? null;
             $headerRow = $csvHeaders[$channel] ?? null;
 
