@@ -22,6 +22,8 @@ class GetChannelSlaDetailRequest extends ChannelSlaFormRequest
     {
         return [
             'reminder_id.required' => 'reminder_id is required',
+            'reminder_id.integer' => 'reminder_id must be an integer',
+            'reminder_id.min' => 'reminder_id must be at least 1',
         ];
     }
 }
