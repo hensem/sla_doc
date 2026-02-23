@@ -77,7 +77,7 @@ class ChannelOnBoardController extends ApplicationBaseController
     /**
      * Send urgent reminder email for a submission batch.
      *
-     * @param  \Illuminate\Http\Request  $request  The HTTP request instance.
+     * @param  SendUrgentReminderRequest  $request  The HTTP request instance.
      * @return \Illuminate\Http\JsonResponse JSON response with the result.
      */
     public function sendUrgentReminder(SendUrgentReminderRequest $request)
