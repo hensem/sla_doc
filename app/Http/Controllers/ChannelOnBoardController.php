@@ -239,9 +239,9 @@ class ChannelOnBoardController extends ApplicationBaseController
                 'is_array' => is_array($submissionData),
                 'count' => count($submissionData),
                 'first_key' => array_key_first($submissionData),
-                'first_element_sample' => is_array($submissionData) && !empty($submissionData) ? array_slice($submissionData, 0, 1, true) : null,
+                'first_element_sample' => is_array($submissionData) && ! empty($submissionData) ? array_slice($submissionData, 0, 1, true) : null,
             ]);
-            
+
             // Dump first 5 records for inspection
             \Log::debug('First 5 submission records', [
                 'records' => array_slice($submissionData, 0, 5, true),
@@ -270,11 +270,11 @@ class ChannelOnBoardController extends ApplicationBaseController
                     if ($headerRow) {
                         fputcsv($handle, $headerRow);
                     }
-                    
+
                     // Write data rows
                     foreach ($submissionData as $record) {
                         if (is_array($record)) {
-                            $row = array_map(function($value) {
+                            $row = array_map(function ($value) {
                                 return is_array($value) ? json_encode($value) : $value;
                             }, $record);
                             fputcsv($handle, $row);
@@ -495,7 +495,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                 if ($isIndexed) {
                     // Check if first record has string keys (associative array)
                     $firstRecord = reset($responseData);
-                    $hasStringKeys = $firstRecord && is_array($firstRecord) && !empty(array_filter(array_keys($firstRecord), 'is_string'));
+                    $hasStringKeys = $firstRecord && is_array($firstRecord) && ! empty(array_filter(array_keys($firstRecord), 'is_string'));
 
                     if ($hasStringKeys) {
                         // Has string keys - write header
