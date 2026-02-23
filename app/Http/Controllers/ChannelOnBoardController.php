@@ -385,13 +385,13 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ], 400);
             }
 
-            $responseData = @unserialize($rawResponseData);
+            $responseData = @unserialize($rawResponseData, ['allowed_classes' => false]);
             if ($responseData === false) {
                 $responseData = @json_decode($rawResponseData, true);
             }
 
             if (is_string($responseData)) {
-                $temp = @unserialize($responseData);
+                $temp = @unserialize($responseData, ['allowed_classes' => false]);
                 if ($temp !== false) {
                     $responseData = $temp;
                 }
