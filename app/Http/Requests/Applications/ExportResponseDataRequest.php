@@ -14,7 +14,12 @@ class ExportResponseDataRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'submission_id' => ['required', 'integer', 'min:1', 'exists:channel_application_submission,submission_id'],
+            'submission_id' => [
+                'required',
+                'integer',
+                'min:1',
+                \Illuminate\Validation\Rule::exists('rds_eform.channel_application_response', 'submission_id'),
+            ],
         ];
     }
 
