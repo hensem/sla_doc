@@ -137,10 +137,10 @@ class ChannelApplicationFilterService
         // SLA = DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date)
         if (! empty($filters['sla']) && is_array($filters['sla'])) {
             $query->whereHas('submission', function ($q) use ($filters) {
-                if (isset($filters['sla']['min'])) {
+                if (array_key_exists('min', $filters['sla']) && $filters['sla']['min'] !== '' && $filters['sla']['min'] !== null) {
                     $q->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) >= ?', [(int) $filters['sla']['min']]);
                 }
-                if (isset($filters['sla']['max'])) {
+                if (array_key_exists('max', $filters['sla']) && $filters['sla']['max'] !== '' && $filters['sla']['max'] !== null) {
                     $q->whereRaw('DATEDIFF(COALESCE(last_reply_date, CURDATE()), submission_date) <= ?', [(int) $filters['sla']['max']]);
                 }
             });
