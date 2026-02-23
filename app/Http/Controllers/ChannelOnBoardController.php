@@ -214,7 +214,7 @@ class ChannelOnBoardController extends ApplicationBaseController
 
                 if (is_string($submissionData)) {
                     $errorDetails['json_error'] = json_last_error_msg();
-                    $errorDetails['data_preview'] = substr($submissionData, 0, 100);
+                    $errorDetails['data_preview_length'] = strlen($submissionData);
                 }
 
                 $this->logError($request, 'Invalid submission data', $errorDetails);
@@ -436,7 +436,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                     \Log::error('Failed to decode JSON from string', [
                         'submission_id' => $submissionId,
                         'json_error' => json_last_error_msg(),
-                        'string_preview' => substr($responseData, 0, 200),
+                        'string_preview_length' => strlen($responseData),
                     ]);
                 }
             }
