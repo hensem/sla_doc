@@ -38,7 +38,10 @@ class ExportResponseDataRequest extends FormRequest
 
     protected function failedValidation(Validator $validator)
     {
-        LogService::warning('ExportResponseDataRequest validation error', ['request_class' => static::class, 'errors' => $validator->errors()]);
+        LogService::warning('ExportResponseDataRequest validation error', [
+            'request_class' => static::class,
+            'errors' => $validator->errors()->toArray(),
+        ]);
         throw new HttpResponseException(
             response()->json([
                 'code' => 422,
