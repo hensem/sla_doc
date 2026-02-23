@@ -315,8 +315,11 @@ class ChannelOnBoardController extends ApplicationBaseController
             ]);
 
             return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while exporting submission data.',
+                'data' => [
+                    'code' => 'ERROR',
+                    'message' => 'An error occurred while exporting submission data.',
+                    'body' => new stdClass,
+                ],
             ], 500);
         }
     }
@@ -537,8 +540,11 @@ class ChannelOnBoardController extends ApplicationBaseController
             ]);
 
             return response()->json([
-                'code' => 500,
-                'message' => 'An error occurred while exporting response data.',
+                'data' => [
+                    'code' => 'ERROR',
+                    'message' => 'An error occurred while exporting response data.',
+                    'body' => new stdClass,
+                ],
             ], 500);
         }
     }
