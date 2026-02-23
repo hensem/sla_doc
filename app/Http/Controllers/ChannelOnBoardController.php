@@ -151,6 +151,11 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ], 404);
             }
 
+            // Load CSV headers configuration
+            $csvHeaders = require storage_path('csv_headers/submission_data.php');
+            $channel = $submission->channel ?? null;
+            $headerRow = $csvHeaders[$channel] ?? null;
+
             \Log::debug('Processing submission data');
 
             $rawSubmissionData = $submission->getRawOriginal('submission_app_data');
@@ -176,16 +181,16 @@ class ChannelOnBoardController extends ApplicationBaseController
                 if ($decoded !== $submissionData) {
                     $submissionData = $decoded;
                 }
-                
+
                 // Remove outer quotes if present
                 $submissionData = trim($submissionData);
                 if (preg_match('/^"(.*)"$/s', $submissionData, $matches)) {
                     $submissionData = $matches[1];
                 }
-                
+
                 // Unescape escaped quotes
                 $submissionData = str_replace('\"', '"', $submissionData);
-                
+
                 $decodedData = json_decode($submissionData, true);
                 if (json_last_error() === JSON_ERROR_NONE) {
                     $submissionData = $decodedData;
@@ -206,17 +211,17 @@ class ChannelOnBoardController extends ApplicationBaseController
                     'submission_batch' => $submissionBatch,
                     'data_type' => gettype($submissionData),
                 ];
-                
+
                 if (is_string($submissionData)) {
                     $errorDetails['json_error'] = json_last_error_msg();
                     $errorDetails['data_preview'] = substr($submissionData, 0, 100);
                 }
-                
+
                 $this->logError($request, 'Invalid submission data', $errorDetails);
 
                 $message = 'Invalid submission data';
                 if (! is_array($submissionData)) {
-                    $message .= ': Data is ' . gettype($submissionData) . ', expected array';
+                    $message .= ': Data is '.gettype($submissionData).', expected array';
                 } elseif (empty($submissionData)) {
                     $message .= ': Data is empty';
                 }
@@ -229,6 +234,19 @@ class ChannelOnBoardController extends ApplicationBaseController
 
             $filename = "submission_{$submissionBatch}_".date('YmdHis').'.csv';
 
+            // Debug: Log array structure
+            \Log::debug('Submission data structure', [
+                'is_array' => is_array($submissionData),
+                'count' => count($submissionData),
+                'first_key' => array_key_first($submissionData),
+                'first_element_sample' => is_array($submissionData) && !empty($submissionData) ? array_slice($submissionData, 0, 1, true) : null,
+            ]);
+            
+            // Dump first 5 records for inspection
+            \Log::debug('First 5 submission records', [
+                'records' => array_slice($submissionData, 0, 5, true),
+            ]);
+
             $headers = [
                 'Content-Type' => 'text/csv',
                 'Content-Disposition' => "attachment; filename=\"{$filename}\"",
@@ -240,7 +258,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             $this->logResponse('Exporting submission data', ['filename' => $filename, 'records' => count($submissionData)]);
             \Log::debug('Starting CSV stream', ['filename' => $filename]);
 
-            return response()->stream(function () use ($submissionData) {
+            return response()->stream(function () use ($submissionData, $headerRow) {
                 $handle = fopen('php://output', 'w');
 
                 // Check if indexed array (multiple records) or associative array (single record)
@@ -248,26 +266,17 @@ class ChannelOnBoardController extends ApplicationBaseController
                 $isIndexed = is_int($firstKey);
 
                 if ($isIndexed) {
-                    // Multiple records - get all unique keys as headers
-                    $allKeys = [];
-                    foreach ($submissionData as $record) {
-                        if (is_array($record)) {
-                            $allKeys = array_merge($allKeys, array_keys($record));
-                        }
+                    // Multiple records - write header if available
+                    if ($headerRow) {
+                        fputcsv($handle, $headerRow);
                     }
-                    $allKeys = array_unique($allKeys);
-
-                    // Write header
-                    fputcsv($handle, $allKeys);
-
+                    
                     // Write data rows
                     foreach ($submissionData as $record) {
                         if (is_array($record)) {
-                            $row = [];
-                            foreach ($allKeys as $key) {
-                                $value = $record[$key] ?? '';
-                                $row[] = is_array($value) ? json_encode($value) : $value;
-                            }
+                            $row = array_map(function($value) {
+                                return is_array($value) ? json_encode($value) : $value;
+                            }, $record);
                             fputcsv($handle, $row);
                         }
                     }
