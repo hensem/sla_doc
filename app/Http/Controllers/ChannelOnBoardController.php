@@ -351,7 +351,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                 };
 
                 if (! empty($data)) {
-                    fputcsv($handle, array_keys($data[0]));
+                    fputcsv($handle, array_map($sanitize, array_keys($data[0])));
                     foreach ($data as $row) {
                         fputcsv($handle, array_map($sanitize, $row));
                     }
