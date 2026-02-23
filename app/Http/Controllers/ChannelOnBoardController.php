@@ -17,6 +17,25 @@ use stdClass;
 class ChannelOnBoardController extends ApplicationBaseController
 {
     /**
+     * Sanitize a value for safe CSV output (prevents formula injection).
+     *
+     * @param  mixed  $value  The value to sanitize.
+     * @return string The sanitized value.
+     */
+    private function sanitizeCsvValue($value): string
+    {
+        if (is_array($value) || is_object($value)) {
+            $value = json_encode($value, JSON_UNESCAPED_UNICODE);
+        }
+        $value = (string) $value;
+        if ($value !== '' && preg_match('/^[=+@-]/', $value)) {
+            $value = "'".$value;
+        }
+
+        return $value;
+    }
+
+    /**
      * Retrieves bulk application submission data.
      *
      * @param  ChannelOnBoardRequest  $request  The request containing parameters for bulk submission.
@@ -253,17 +272,6 @@ class ChannelOnBoardController extends ApplicationBaseController
 
             return response()->stream(function () use ($submissionData, $headerRow) {
                 $handle = fopen('php://output', 'w');
-                $sanitize = static function ($value) {
-                    if (is_array($value) || is_object($value)) {
-                        $value = json_encode($value, JSON_UNESCAPED_UNICODE);
-                    }
-                    $value = (string) $value;
-                    if ($value !== '' && preg_match('/^[=+@-]/', $value)) {
-                        $value = "'".$value;
-                    }
-
-                    return $value;
-                };
 
                 // Check if indexed array (multiple records) or associative array (single record)
                 $firstKey = array_key_first($submissionData);
@@ -272,25 +280,25 @@ class ChannelOnBoardController extends ApplicationBaseController
                 if ($isIndexed) {
                     // Multiple records - write header if available
                     if ($headerRow) {
-                        fputcsv($handle, array_map($sanitize, $headerRow));
+                        fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], $headerRow));
                     }
 
                     // Write data rows
                     foreach ($submissionData as $record) {
                         if (is_array($record)) {
-                            $row = array_map($sanitize, $record);
+                            $row = array_map([$this, 'sanitizeCsvValue'], $record);
                             fputcsv($handle, $row);
                         }
                     }
                 } else {
                     // Single record - keys as header, values as single row
                     $keys = array_keys($submissionData);
-                    fputcsv($handle, array_map($sanitize, $keys));
+                    fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], $keys));
 
                     $row = [];
                     foreach ($keys as $key) {
                         $value = $submissionData[$key] ?? '';
-                        $row[] = $sanitize($value);
+                        $row[] = $this->sanitizeCsvValue($value);
                     }
                     fputcsv($handle, $row);
                 }
@@ -347,22 +355,11 @@ class ChannelOnBoardController extends ApplicationBaseController
 
             return response()->stream(function () use ($data) {
                 $handle = fopen('php://output', 'w');
-                $sanitize = static function ($value) {
-                    if (is_array($value) || is_object($value)) {
-                        $value = json_encode($value, JSON_UNESCAPED_UNICODE);
-                    }
-                    $value = (string) $value;
-                    if ($value !== '' && preg_match('/^[=+@-]/', $value)) {
-                        $value = "'".$value;
-                    }
-
-                    return $value;
-                };
 
                 if (! empty($data)) {
-                    fputcsv($handle, array_map($sanitize, array_keys($data[0])));
+                    fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], array_keys($data[0])));
                     foreach ($data as $row) {
-                        fputcsv($handle, array_map($sanitize, $row));
+                        fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], $row));
                     }
                 }
 
@@ -473,17 +470,6 @@ class ChannelOnBoardController extends ApplicationBaseController
 
             return response()->stream(function () use ($responseData) {
                 $handle = fopen('php://output', 'w');
-                $sanitize = static function ($value) {
-                    if (is_array($value) || is_object($value)) {
-                        $value = json_encode($value, JSON_UNESCAPED_UNICODE);
-                    }
-                    $value = (string) $value;
-                    if ($value !== '' && preg_match('/^[=+@-]/', $value)) {
-                        $value = "'".$value;
-                    }
-
-                    return $value;
-                };
 
                 if (empty($responseData)) {
                     fclose($handle);
@@ -508,14 +494,14 @@ class ChannelOnBoardController extends ApplicationBaseController
                             }
                         }
                         $allKeys = array_unique($allKeys);
-                        fputcsv($handle, array_map($sanitize, $allKeys));
+                        fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], $allKeys));
 
                         foreach ($responseData as $record) {
                             if (is_array($record)) {
                                 $row = [];
                                 foreach ($allKeys as $key) {
                                     $value = $record[$key] ?? '';
-                                    $row[] = $sanitize($value);
+                                    $row[] = $this->sanitizeCsvValue($value);
                                 }
                                 fputcsv($handle, $row);
                             }
@@ -524,19 +510,19 @@ class ChannelOnBoardController extends ApplicationBaseController
                         // Numeric keys only - no header
                         foreach ($responseData as $record) {
                             if (is_array($record)) {
-                                $row = array_map($sanitize, $record);
+                                $row = array_map([$this, 'sanitizeCsvValue'], $record);
                                 fputcsv($handle, $row);
                             }
                         }
                     }
                 } else {
                     $keys = array_keys($responseData);
-                    fputcsv($handle, array_map($sanitize, $keys));
+                    fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], $keys));
 
                     $row = [];
                     foreach ($keys as $key) {
                         $value = $responseData[$key] ?? '';
-                        $row[] = $sanitize($value);
+                        $row[] = $this->sanitizeCsvValue($value);
                     }
                     fputcsv($handle, $row);
                 }
