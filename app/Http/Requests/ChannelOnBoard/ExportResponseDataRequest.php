@@ -6,6 +6,7 @@ use App\Services\LogService;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\Rule;
 
 class ExportResponseDataRequest extends FormRequest
 {
@@ -21,7 +22,7 @@ class ExportResponseDataRequest extends FormRequest
                 'required',
                 'integer',
                 'min:1',
-                \Illuminate\Validation\Rule::exists('rds_eform.channel_application_response', 'submission_id'),
+                Rule::exists('rds_eform.channel_application_response', 'submission_id'),
             ],
         ];
     }
