@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Applications;
+namespace App\Http\Requests\ChannelOnBoard;
 
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
