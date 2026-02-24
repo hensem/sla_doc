@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Applications;
+namespace App\Http\Requests\ChannelOnBoard;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;

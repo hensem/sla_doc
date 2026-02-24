@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Applications;
+namespace App\Http\Requests\ChannelOnBoard;
 
 use App\Services\LogService;
 use Illuminate\Contracts\Validation\Validator;

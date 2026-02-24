@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Http\Requests\ChannelOnBoard\AddToResubmitRequest;
 use App\Http\Requests\ChannelOnBoard\CancelResubmitRequest;
-use App\Http\Requests\Applications\ChannelOnBoardRequest;
-use App\Http\Requests\Applications\ExportResponseDataRequest;
-use App\Http\Requests\Applications\ExportSubmissionDataRequest;
-use App\Http\Requests\Applications\ExportTableRequest;
-use App\Http\Requests\Applications\GetResubmitListRequest;
-use App\Http\Requests\Applications\SendUrgentReminderRequest;
+use App\Http\Requests\ChannelOnBoard\ChannelOnBoardRequest;
+use App\Http\Requests\ChannelOnBoard\ExportResponseDataRequest;
+use App\Http\Requests\ChannelOnBoard\ExportSubmissionDataRequest;
+use App\Http\Requests\ChannelOnBoard\ExportTableRequest;
+use App\Http\Requests\ChannelOnBoard\GetResubmitListRequest;
+use App\Http\Requests\ChannelOnBoard\SendUrgentReminderRequest;
 use Exception;
 use stdClass;
 
