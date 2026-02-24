@@ -106,13 +106,13 @@ class ChannelOnBoardRequest extends FormRequest
             'filter.parent_mid' => 'nullable|string|max:50',
             'filter.sla' => 'nullable|array',
             'filter.sla.min' => 'nullable|integer|min:0',
-            'filter.sla.max' => 'nullable|integer|min:0',
+            'filter.sla.max' => $this->rangeRule('filter.sla.min', 'The sla max must be greater than or equal to min.'),
             'filter.total_reply' => 'nullable|array',
             'filter.total_reply.min' => 'nullable|integer|min:0',
-            'filter.total_reply.max' => 'nullable|integer|min:0',
+            'filter.total_reply.max' => $this->rangeRule('filter.total_reply.min', 'The total_reply max must be greater than or equal to min.'),
             'filter.total_application' => 'nullable|array',
             'filter.total_application.min' => 'nullable|integer|min:0',
-            'filter.total_application.max' => 'nullable|integer|min:0',
+            'filter.total_application.max' => $this->rangeRule('filter.total_application.min', 'The total_application max must be greater than or equal to min.'),
 
             'order' => 'nullable|array',
             'order.*.by' => [
@@ -160,6 +160,27 @@ class ChannelOnBoardRequest extends FormRequest
                     return;
                 }
                 if ($toDate->diffInDays($fromDate) > 365) {
+                    $fail($failMessage);
+                }
+            },
+        ];
+    }
+
+    private function rangeRule(string $minField, string $failMessage): array
+    {
+        return [
+            'bail',
+            'nullable',
+            'integer',
+            'min:0',
+            /** @SuppressWarnings(PHPMD.UnusedFormalParameter) */
+            function ($attribute, $value, $fail) use ($minField, $failMessage) {
+                unset($attribute);
+                $min = $this->input($minField);
+                if ($min === null || $min === '' || $value === null || $value === '') {
+                    return;
+                }
+                if ((int) $value < (int) $min) {
                     $fail($failMessage);
                 }
             },
