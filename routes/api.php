@@ -144,6 +144,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
                 Route::post('/get_bulk_application_submission', [ChannelOnBoardController::class, 'getBulkApplicationSubmission']);
                 Route::post('/get_channel_application_list', [ChannelOnBoardController::class, 'getChannelApplicationList']);
                 Route::post('/send_urgent_reminder', [ChannelOnBoardController::class, 'sendUrgentReminder']);
+                Route::post('/get_resubmit_list', [ChannelOnBoardController::class, 'getResubmitList']);
             });
 
             // 2.0 Manual Channel Trigger (UAT Testing)

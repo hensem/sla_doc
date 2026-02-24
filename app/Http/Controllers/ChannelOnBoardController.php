@@ -9,6 +9,7 @@ use App\Http\Requests\Applications\ChannelOnBoardRequest;
 use App\Http\Requests\Applications\ExportResponseDataRequest;
 use App\Http\Requests\Applications\ExportSubmissionDataRequest;
 use App\Http\Requests\Applications\ExportTableRequest;
+use App\Http\Requests\Applications\GetResubmitListRequest;
 use App\Http\Requests\Applications\SendUrgentReminderRequest;
 use Exception;
 use stdClass;
@@ -715,6 +716,131 @@ class ChannelOnBoardController extends ApplicationBaseController
                 'data' => [
                     'code' => 'ERROR',
                     'message' => 'An error occurred while updating applications.',
+                    'body' => new stdClass,
+                ],
+            ], 500);
+        }
+    }
+
+    /**
+     * Get resubmit list.
+     *
+     * @param  GetResubmitListRequest  $request  The HTTP request instance.
+     * @return \Illuminate\Http\JsonResponse JSON response with the result.
+     */
+    public function getResubmitList(GetResubmitListRequest $request)
+    {
+        $this->logRequest($request, 'Get resubmit list request.');
+
+        try {
+            $filter = $request->validated('filter', []);
+            $order = $request->validated('order', []);
+            $pagination = $request->validated('pagination', []);
+
+            $query = \DB::connection('rds_eform')
+                ->table('channel_application as ca')
+                ->leftJoin('applications as a', 'ca.merchantID', '=', 'a.merchantID')
+                ->where('ca.ob_status', 'Resubmit')
+                ->where(function ($q) {
+                    $q->whereNull('a.deleted')
+                        ->orWhere('a.deleted', '0');
+                })
+                ->select(
+                    'ca.ca_id',
+                    \DB::raw('COALESCE(a.brand_name, a.DBA) as brand_name'),
+                    'a.business_type',
+                    'a.business_type_description',
+                    'a.company',
+                    'a.compRegNo',
+                    'a.address',
+                    'a.postcode',
+                    'a.state',
+                    'a.PIC',
+                    'a.picMobile',
+                    'a.picEmail',
+                    \DB::raw("'' as mdr_charges"),
+                    \DB::raw("'' as mdr_changes"),
+                    'ca.merchantID'
+                );
+
+            // Apply filters
+            foreach ($filter as $key => $value) {
+                if ($value === null || $value === '') {
+                    continue;
+                }
+
+                if (in_array($key, ['mdr_charges', 'mdr_changes'])) {
+                    continue;
+                }
+
+                if ($key === 'brand_name') {
+                    $query->where(function ($q) use ($value) {
+                        $q->where('a.brand_name', 'like', "%{$value}%")
+                            ->orWhere('a.DBA', 'like', "%{$value}%");
+                    });
+                } elseif ($key === 'ca_id') {
+                    $query->where('ca.ca_id', $value);
+                } elseif ($key === 'merchantID') {
+                    $query->where('ca.merchantID', 'like', "%{$value}%");
+                } else {
+                    $query->where("a.{$key}", 'like', "%{$value}%");
+                }
+            }
+
+            // Apply sorting
+            if (! empty($order['by'])) {
+                $sortColumn = $order['by'];
+                $sortDirection = $order['in'] ?? 'asc';
+
+                if (in_array($sortColumn, ['mdr_charges', 'mdr_changes'])) {
+                    // Skip sorting for empty columns
+                } elseif ($sortColumn === 'ca_id') {
+                    $query->orderBy('ca.ca_id', $sortDirection);
+                } elseif ($sortColumn === 'merchantID') {
+                    $query->orderBy('ca.merchantID', $sortDirection);
+                } elseif ($sortColumn === 'brand_name') {
+                    $query->orderBy(\DB::raw('COALESCE(a.brand_name, a.DBA)'), $sortDirection);
+                } else {
+                    $query->orderBy("a.{$sortColumn}", $sortDirection);
+                }
+            }
+
+            // Get total count
+            $total = $query->count();
+
+            // Apply pagination
+            $pageNo = $pagination['page_no'] ?? 1;
+            $perPage = $pagination['total_per_page'] ?? 20;
+            $offset = ($pageNo - 1) * $perPage;
+
+            $data = $query->offset($offset)->limit($perPage)->get();
+
+            $response = [
+                'data' => $data,
+                'pagination' => [
+                    'total' => $total,
+                    'per_page' => $perPage,
+                    'current_page' => $pageNo,
+                    'last_page' => (int) ceil($total / $perPage),
+                    'from' => $total > 0 ? $offset + 1 : 0,
+                    'to' => min($offset + $perPage, $total),
+                ],
+            ];
+
+            $this->logResponse('Get resubmit list response.', $response);
+
+            return response()->json($response);
+
+        } catch (Exception $e) {
+            $this->logError($request, 'Error getting resubmit list', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'data' => [
+                    'code' => 'ERROR',
+                    'message' => 'An error occurred while fetching resubmit list.',
                     'body' => new stdClass,
                 ],
             ], 500);
