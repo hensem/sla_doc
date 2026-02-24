@@ -165,6 +165,7 @@ Route::middleware(['request.addRequestID'])->group(function () {
                 Route::post('/export_table', [ChannelOnBoardController::class, 'exportTable']);
                 Route::post('/export_response_data', [ChannelOnBoardController::class, 'exportResponseData']);
                 Route::post('/add_to_resubmit', [ChannelOnBoardController::class, 'addToResubmit']);
+                Route::post('/cancel_resubmit', [ChannelOnBoardController::class, 'cancelResubmit']);
             });
 
             // Must be last - catches all /get_sla_reminder_list/{channel}
