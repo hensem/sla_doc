@@ -570,6 +570,9 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ->whereIn('ca_id', $caIds)
                 ->get(['ca_id', 'ob_status']);
 
+            $foundIds = $applications->pluck('ca_id')->all();
+            $missingIds = array_values(array_diff($caIds, $foundIds));
+
             if ($applications->isEmpty()) {
                 return response()->json([
                     'data' => [
@@ -598,7 +601,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                     ->update(['ob_status' => 'Resubmit']);
             }
 
-            if (! empty($nonRejectedIds)) {
+            if (! empty($nonRejectedIds) || ! empty($missingIds)) {
                 return response()->json([
                     'data' => [
                         'code' => 'ERROR',
@@ -606,6 +609,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                         'body' => [
                             'updated' => $rejectedIds,
                             'not_updated' => $nonRejectedIds,
+                            'not_found' => $missingIds,
                         ],
                     ],
                 ], 207);
@@ -655,6 +659,9 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ->whereIn('ca_id', $caIds)
                 ->get(['ca_id', 'ob_status']);
 
+            $foundIds = $applications->pluck('ca_id')->all();
+            $missingIds = array_values(array_diff($caIds, $foundIds));
+
             if ($applications->isEmpty()) {
                 return response()->json([
                     'data' => [
@@ -683,7 +690,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                     ->update(['ob_status' => 'Rejected']);
             }
 
-            if (! empty($nonResubmitIds)) {
+            if (! empty($nonResubmitIds) || ! empty($missingIds)) {
                 return response()->json([
                     'data' => [
                         'code' => 'ERROR',
@@ -691,6 +698,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                         'body' => [
                             'updated' => $resubmitIds,
                             'not_updated' => $nonResubmitIds,
+                            'not_found' => $missingIds,
                         ],
                     ],
                 ], 207);
