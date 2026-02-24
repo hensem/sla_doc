@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
+use App\Http\Requests\Applications\AddToResubmitRequest;
 use App\Http\Requests\Applications\ChannelOnBoardRequest;
 use App\Http\Requests\Applications\ExportResponseDataRequest;
 use App\Http\Requests\Applications\ExportSubmissionDataRequest;
@@ -543,6 +544,91 @@ class ChannelOnBoardController extends ApplicationBaseController
                 'data' => [
                     'code' => 'ERROR',
                     'message' => 'An error occurred while exporting response data.',
+                    'body' => new stdClass,
+                ],
+            ], 500);
+        }
+    }
+
+    /**
+     * Add applications to resubmit status.
+     *
+     * @param  AddToResubmitRequest  $request  The HTTP request instance.
+     * @return \Illuminate\Http\JsonResponse JSON response with the result.
+     */
+    public function addToResubmit(AddToResubmitRequest $request)
+    {
+        $this->logRequest($request, 'Add to resubmit request.');
+
+        try {
+            $caIds = $request->validated('ca_id');
+
+            $applications = \DB::connection('rds_eform')
+                ->table('channel_application')
+                ->whereIn('ca_id', $caIds)
+                ->get(['ca_id', 'ob_status']);
+
+            if ($applications->isEmpty()) {
+                return response()->json([
+                    'data' => [
+                        'code' => 'ERROR',
+                        'message' => 'No applications found',
+                        'body' => new stdClass,
+                    ],
+                ], 404);
+            }
+
+            $rejectedIds = [];
+            $nonRejectedIds = [];
+
+            foreach ($applications as $app) {
+                if ($app->ob_status === 'Rejected') {
+                    $rejectedIds[] = $app->ca_id;
+                } else {
+                    $nonRejectedIds[] = $app->ca_id;
+                }
+            }
+
+            if (! empty($rejectedIds)) {
+                \DB::connection('rds_eform')
+                    ->table('channel_application')
+                    ->whereIn('ca_id', $rejectedIds)
+                    ->update(['ob_status' => 'Resubmit']);
+            }
+
+            if (! empty($nonRejectedIds)) {
+                return response()->json([
+                    'data' => [
+                        'code' => 'ERROR',
+                        'message' => 'Some applications were not in Rejected status',
+                        'body' => [
+                            'updated' => $rejectedIds,
+                            'not_updated' => $nonRejectedIds,
+                        ],
+                    ],
+                ], 207);
+            }
+
+            return response()->json([
+                'data' => [
+                    'code' => 'SUCCESS',
+                    'message' => 'All applications updated to Resubmit status',
+                    'body' => [
+                        'updated' => $rejectedIds,
+                    ],
+                ],
+            ]);
+
+        } catch (Exception $e) {
+            $this->logError($request, 'Error adding to resubmit', [
+                'exception' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'data' => [
+                    'code' => 'ERROR',
+                    'message' => 'An error occurred while updating applications.',
                     'body' => new stdClass,
                 ],
             ], 500);
