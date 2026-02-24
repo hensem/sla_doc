@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\BaseControllers\ApplicationBaseController;
 use App\Http\Requests\ChannelOnBoard\AddToResubmitRequest;
-use App\Http\Requests\Applications\CancelResubmitRequest;
+use App\Http\Requests\ChannelOnBoard\CancelResubmitRequest;
 use App\Http\Requests\Applications\ChannelOnBoardRequest;
 use App\Http\Requests\Applications\ExportResponseDataRequest;
 use App\Http\Requests\Applications\ExportSubmissionDataRequest;
