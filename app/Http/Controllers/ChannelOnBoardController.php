@@ -601,6 +601,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             }
 
             if (! empty($rejectedIds)) {
+                $candidateRejectedIds = $rejectedIds;
                 $updatableRejectedIds = \DB::connection('rds_eform')
                     ->table('channel_application')
                     ->whereIn('ca_id', $rejectedIds)
@@ -614,6 +615,10 @@ class ChannelOnBoardController extends ApplicationBaseController
                     ->where('ob_status', 'Rejected')
                     ->update(['ob_status' => 'Resubmit']);
 
+                $staleRejectedIds = array_values(array_diff($candidateRejectedIds, $updatableRejectedIds));
+                if (! empty($staleRejectedIds)) {
+                    $nonRejectedIds = array_values(array_unique(array_merge($nonRejectedIds, $staleRejectedIds)));
+                }
                 $rejectedIds = $updatableRejectedIds;
             }
 
@@ -702,6 +707,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             }
 
             if (! empty($resubmitIds)) {
+                $candidateResubmitIds = $resubmitIds;
                 $updatableResubmitIds = \DB::connection('rds_eform')
                     ->table('channel_application')
                     ->whereIn('ca_id', $resubmitIds)
@@ -715,6 +721,10 @@ class ChannelOnBoardController extends ApplicationBaseController
                     ->where('ob_status', 'Resubmit')
                     ->update(['ob_status' => 'Rejected']);
 
+                $staleResubmitIds = array_values(array_diff($candidateResubmitIds, $updatableResubmitIds));
+                if (! empty($staleResubmitIds)) {
+                    $nonResubmitIds = array_values(array_unique(array_merge($nonResubmitIds, $staleResubmitIds)));
+                }
                 $resubmitIds = $updatableResubmitIds;
             }
 
