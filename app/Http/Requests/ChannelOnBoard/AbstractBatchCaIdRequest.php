@@ -1,6 +1,6 @@
 <?php
-namespace App\Http\Requests\ChannelOnBoard;
 
+namespace App\Http\Requests\ChannelOnBoard;
 
 abstract class AbstractBatchCaIdRequest extends ChannelOnBoardFormRequest
 {

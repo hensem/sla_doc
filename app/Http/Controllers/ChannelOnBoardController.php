@@ -16,6 +16,7 @@ use stdClass;
 
 /**
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
  */
 class ChannelOnBoardController extends ApplicationBaseController
 {
@@ -589,6 +590,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             foreach ($applications as $app) {
                 if ($app->ob_status === 'Rejected') {
                     $rejectedIds[] = $app->ca_id;
+
                     continue;
                 }
 
@@ -679,6 +681,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             foreach ($applications as $app) {
                 if ($app->ob_status === 'Resubmit') {
                     $resubmitIds[] = $app->ca_id;
+
                     continue;
                 }
 
