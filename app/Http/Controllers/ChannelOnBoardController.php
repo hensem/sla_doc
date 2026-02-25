@@ -283,10 +283,16 @@ class ChannelOnBoardController extends ApplicationBaseController
                 $isIndexed = is_int($firstKey);
 
                 if ($isIndexed) {
-                    // Multiple records - use first record keys as header
+                    // Multiple records - check if first record has string keys
                     $firstRecord = reset($submissionData);
                     if (is_array($firstRecord)) {
-                        fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], array_keys($firstRecord)));
+                        $firstRecordKeys = array_keys($firstRecord);
+                        $hasStringKeys = ! empty(array_filter($firstRecordKeys, 'is_string'));
+                        
+                        if ($hasStringKeys) {
+                            // Write header only if keys are strings
+                            fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], $firstRecordKeys));
+                        }
                     }
 
                     // Write data rows
@@ -517,7 +523,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                             }
                         }
                     } else {
-                        // Numeric keys only - no header
+                        // Numeric keys only - no header, write data directly
                         foreach ($responseData as $record) {
                             if (is_array($record)) {
                                 $row = array_map([$this, 'sanitizeCsvValue'], $record);
