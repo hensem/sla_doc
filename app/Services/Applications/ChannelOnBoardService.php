@@ -319,11 +319,12 @@ class ChannelOnBoardService
         return collect($items)->map(function ($item) {
             $sla = null;
             if ($item->submission_date) {
-                if ($item->last_reply_date) {
-                    $sla = (int) floor($item->submission_date->diffInDays($item->last_reply_date, false));
-                } else {
-                    $sla = (int) floor($item->submission_date->diffInDays(now(), false));
-                }
+                $sla = (int) floor(
+                    $item->submission_date->diffInDays(
+                        $item->last_reply_date ?: now(),
+                        false
+                    )
+                );
             }
 
             return [
@@ -771,11 +772,12 @@ class ChannelOnBoardService
         return collect($items)->map(function ($item) {
             $sla = null;
             if ($item->submission_date) {
-                if ($item->last_reply_date) {
-                    $sla = (int) floor($item->submission_date->diffInDays($item->last_reply_date, false));
-                } else {
-                    $sla = (int) floor($item->submission_date->diffInDays(now(), false));
-                }
+                $sla = (int) floor(
+                    $item->submission_date->diffInDays(
+                        $item->last_reply_date ?: now(),
+                        false
+                    )
+                );
             }
 
             return [

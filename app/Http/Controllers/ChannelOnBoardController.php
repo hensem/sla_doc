@@ -288,7 +288,6 @@ class ChannelOnBoardController extends ApplicationBaseController
                     if (is_array($firstRecord)) {
                         $firstRecordKeys = array_keys($firstRecord);
                         $hasStringKeys = ! empty(array_filter($firstRecordKeys, 'is_string'));
-                        
                         if ($hasStringKeys) {
                             // Write header only if keys are strings
                             fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], $firstRecordKeys));
@@ -607,13 +606,8 @@ class ChannelOnBoardController extends ApplicationBaseController
     /**
      * Handle status transition for applications.
      *
+     * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      * @param  \Illuminate\Http\Request  $request
-     * @param  string  $idField
-     * @param  string  $fromStatus
-     * @param  string  $toStatus
-     * @param  string  $successMessage
-     * @param  string  $partialMessage
-     * @param  string  $errorContext
      * @return \Illuminate\Http\JsonResponse
      */
     private function handleStatusTransition(
@@ -652,31 +646,17 @@ class ChannelOnBoardController extends ApplicationBaseController
             foreach ($applications as $app) {
                 if ($app->ob_status === $fromStatus) {
                     $matchingIds[] = $app->ca_id;
-                } else {
-                    $nonMatchingIds[] = $app->ca_id;
+
+                    continue;
                 }
+                $nonMatchingIds[] = $app->ca_id;
             }
 
             if (! empty($matchingIds)) {
-                $candidateIds = $matchingIds;
-                $updatableIds = \DB::connection('rds_eform')
-                    ->table('channel_application')
-                    ->whereIn('ca_id', $matchingIds)
-                    ->where('ob_status', $fromStatus)
-                    ->pluck('ca_id')
-                    ->all();
-
-                \DB::connection('rds_eform')
-                    ->table('channel_application')
-                    ->whereIn('ca_id', $updatableIds)
-                    ->where('ob_status', $fromStatus)
-                    ->update(['ob_status' => $toStatus]);
-
-                $staleIds = array_values(array_diff($candidateIds, $updatableIds));
-                if (! empty($staleIds)) {
-                    $nonMatchingIds = array_values(array_unique(array_merge($nonMatchingIds, $staleIds)));
+                [$matchingIds, $additionalNon] = $this->updateStatuses($matchingIds, $fromStatus, $toStatus);
+                if (! empty($additionalNon)) {
+                    $nonMatchingIds = array_values(array_unique(array_merge($nonMatchingIds, $additionalNon)));
                 }
-                $matchingIds = $updatableIds;
             }
 
             if (! empty($nonMatchingIds) || ! empty($missingIds)) {
@@ -717,6 +697,35 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ],
             ], 500);
         }
+    }
+
+    /**
+     * Update a batch of application statuses and return affected IDs.
+     *
+     * @param  array  $matchingIds  IDs that initially matched the fromStatus
+     * @param  string  $fromStatus  Current status to filter by
+     * @param  string  $toStatus  New status value to apply
+     * @return array [updatedIds, staleIds]
+     */
+    private function updateStatuses(array $matchingIds, string $fromStatus, string $toStatus): array
+    {
+        $candidateIds = $matchingIds;
+        $updatableIds = \DB::connection('rds_eform')
+            ->table('channel_application')
+            ->whereIn('ca_id', $matchingIds)
+            ->where('ob_status', $fromStatus)
+            ->pluck('ca_id')
+            ->all();
+
+        \DB::connection('rds_eform')
+            ->table('channel_application')
+            ->whereIn('ca_id', $updatableIds)
+            ->where('ob_status', $fromStatus)
+            ->update(['ob_status' => $toStatus]);
+
+        $staleIds = array_values(array_diff($candidateIds, $updatableIds));
+
+        return [$updatableIds, $staleIds];
     }
 
     /**
