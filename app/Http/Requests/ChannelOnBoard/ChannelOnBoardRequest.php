@@ -103,6 +103,7 @@ class ChannelOnBoardRequest extends FormRequest
             'filter.onboard_date.to' => $this->dateRangeRule('filter.onboard_date.from', 'The onboard date range must not exceed 1 year.'),
             'filter.onboard_id' => 'nullable|integer|min:1',
             'filter.company_type' => 'nullable|string|max:50',
+            'filter.application_id' => 'nullable|integer|min:1',
             'filter.parent_mid' => 'nullable|string|max:50',
             'filter.sla' => 'nullable|array',
             'filter.sla.min' => 'nullable|integer|min:0',

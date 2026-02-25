@@ -462,7 +462,8 @@ class ChannelOnBoardService
             if (! $submission) {
                 return [
                     'code' => 404,
-                    'message' => 'No application found',
+                    // make it obvious which ID was missing
+                    'message' => "No submission found for submission_id {$submissionBatch}",
                 ];
             }
 
@@ -470,7 +471,7 @@ class ChannelOnBoardService
             if ($submission->total_application == 0) {
                 return [
                     'code' => 404,
-                    'message' => 'No application found',
+                    'message' => "No application found for submission_id {$submissionBatch}",
                 ];
             }
 
