@@ -604,7 +604,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             if (! empty($nonRejectedIds) || ! empty($missingIds)) {
                 return response()->json([
                     'data' => [
-                        'code' => 'ERROR',
+                        'code' => 'PARTIAL_SUCCESS',
                         'message' => 'Some applications were not in Rejected status',
                         'body' => [
                             'updated' => $rejectedIds,
@@ -693,7 +693,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             if (! empty($nonResubmitIds) || ! empty($missingIds)) {
                 return response()->json([
                     'data' => [
-                        'code' => 'ERROR',
+                        'code' => 'PARTIAL_SUCCESS',
                         'message' => 'Some applications were not in Resubmit status',
                         'body' => [
                             'updated' => $resubmitIds,
