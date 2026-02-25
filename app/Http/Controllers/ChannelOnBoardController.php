@@ -604,11 +604,20 @@ class ChannelOnBoardController extends ApplicationBaseController
             }
 
             if (! empty($rejectedIds)) {
-                \DB::connection('rds_eform')
+                $updatableRejectedIds = \DB::connection('rds_eform')
                     ->table('channel_application')
                     ->whereIn('ca_id', $rejectedIds)
                     ->where('ob_status', 'Rejected')
+                    ->pluck('ca_id')
+                    ->all();
+
+                \DB::connection('rds_eform')
+                    ->table('channel_application')
+                    ->whereIn('ca_id', $updatableRejectedIds)
+                    ->where('ob_status', 'Rejected')
                     ->update(['ob_status' => 'Resubmit']);
+
+                $rejectedIds = $updatableRejectedIds;
             }
 
             if (! empty($nonRejectedIds) || ! empty($missingIds)) {
@@ -696,11 +705,20 @@ class ChannelOnBoardController extends ApplicationBaseController
             }
 
             if (! empty($resubmitIds)) {
-                \DB::connection('rds_eform')
+                $updatableResubmitIds = \DB::connection('rds_eform')
                     ->table('channel_application')
                     ->whereIn('ca_id', $resubmitIds)
                     ->where('ob_status', 'Resubmit')
+                    ->pluck('ca_id')
+                    ->all();
+
+                \DB::connection('rds_eform')
+                    ->table('channel_application')
+                    ->whereIn('ca_id', $updatableResubmitIds)
+                    ->where('ob_status', 'Resubmit')
                     ->update(['ob_status' => 'Rejected']);
+
+                $resubmitIds = $updatableResubmitIds;
             }
 
             if (! empty($nonResubmitIds) || ! empty($missingIds)) {
