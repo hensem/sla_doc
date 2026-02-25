@@ -146,7 +146,7 @@ class ChannelOnBoardController extends ApplicationBaseController
     /**
      * Export submission data as Excel file.
      *
-     * @param  \Illuminate\Http\Request  $request  The HTTP request instance.
+     * @param  ExportSubmissionDataRequest  $request  The HTTP request instance.
      * @return \Symfony\Component\HttpFoundation\StreamedResponse Excel file download.
      *
      * @SuppressWarnings(PHPMD.CyclomaticComplexity)
