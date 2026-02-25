@@ -572,100 +572,15 @@ class ChannelOnBoardController extends ApplicationBaseController
     {
         $this->logRequest($request, 'Add to resubmit request.');
 
-        try {
-            $caIds = $request->validated('ca_id');
-
-            $applications = \DB::connection('rds_eform')
-                ->table('channel_application')
-                ->whereIn('ca_id', $caIds)
-                ->get(['ca_id', 'ob_status']);
-
-            $foundIds = $applications->pluck('ca_id')->all();
-            $missingIds = array_values(array_diff($caIds, $foundIds));
-
-            if ($applications->isEmpty()) {
-                return response()->json([
-                    'data' => [
-                        'code' => 'ERROR',
-                        'message' => 'No applications found',
-                        'body' => new stdClass,
-                    ],
-                ], 404);
-            }
-
-            $rejectedIds = [];
-            $nonRejectedIds = [];
-
-            foreach ($applications as $app) {
-                if ($app->ob_status === 'Rejected') {
-                    $rejectedIds[] = $app->ca_id;
-
-                    continue;
-                }
-
-                $nonRejectedIds[] = $app->ca_id;
-            }
-
-            if (! empty($rejectedIds)) {
-                $candidateRejectedIds = $rejectedIds;
-                $updatableRejectedIds = \DB::connection('rds_eform')
-                    ->table('channel_application')
-                    ->whereIn('ca_id', $rejectedIds)
-                    ->where('ob_status', 'Rejected')
-                    ->pluck('ca_id')
-                    ->all();
-
-                \DB::connection('rds_eform')
-                    ->table('channel_application')
-                    ->whereIn('ca_id', $updatableRejectedIds)
-                    ->where('ob_status', 'Rejected')
-                    ->update(['ob_status' => 'Resubmit']);
-
-                $staleRejectedIds = array_values(array_diff($candidateRejectedIds, $updatableRejectedIds));
-                if (! empty($staleRejectedIds)) {
-                    $nonRejectedIds = array_values(array_unique(array_merge($nonRejectedIds, $staleRejectedIds)));
-                }
-                $rejectedIds = $updatableRejectedIds;
-            }
-
-            if (! empty($nonRejectedIds) || ! empty($missingIds)) {
-                return response()->json([
-                    'data' => [
-                        'code' => 'PARTIAL_SUCCESS',
-                        'message' => 'Some applications were not in Rejected status',
-                        'body' => [
-                            'updated' => $rejectedIds,
-                            'not_updated' => $nonRejectedIds,
-                            'not_found' => $missingIds,
-                        ],
-                    ],
-                ], 207);
-            }
-
-            return response()->json([
-                'data' => [
-                    'code' => 'SUCCESS',
-                    'message' => 'All applications updated to Resubmit status',
-                    'body' => [
-                        'updated' => $rejectedIds,
-                    ],
-                ],
-            ]);
-
-        } catch (Exception $e) {
-            $this->logError($request, 'Error adding to resubmit', [
-                'exception' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            return response()->json([
-                'data' => [
-                    'code' => 'ERROR',
-                    'message' => 'An error occurred while updating applications.',
-                    'body' => new stdClass,
-                ],
-            ], 500);
-        }
+        return $this->handleStatusTransition(
+            $request,
+            'ca_id',
+            'Rejected',
+            'Resubmit',
+            'All applications updated to Resubmit status',
+            'Some applications were not in Rejected status',
+            'Error adding to resubmit'
+        );
     }
 
     /**
@@ -678,8 +593,40 @@ class ChannelOnBoardController extends ApplicationBaseController
     {
         $this->logRequest($request, 'Cancel resubmit request.');
 
+        return $this->handleStatusTransition(
+            $request,
+            'ca_id',
+            'Resubmit',
+            'Rejected',
+            'All applications updated to Rejected status',
+            'Some applications were not in Resubmit status',
+            'Error canceling resubmit'
+        );
+    }
+
+    /**
+     * Handle status transition for applications.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  string  $idField
+     * @param  string  $fromStatus
+     * @param  string  $toStatus
+     * @param  string  $successMessage
+     * @param  string  $partialMessage
+     * @param  string  $errorContext
+     * @return \Illuminate\Http\JsonResponse
+     */
+    private function handleStatusTransition(
+        $request,
+        string $idField,
+        string $fromStatus,
+        string $toStatus,
+        string $successMessage,
+        string $partialMessage,
+        string $errorContext
+    ) {
         try {
-            $caIds = $request->validated('ca_id');
+            $caIds = $request->validated($idField);
 
             $applications = \DB::connection('rds_eform')
                 ->table('channel_application')
@@ -699,49 +646,47 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ], 404);
             }
 
-            $resubmitIds = [];
-            $nonResubmitIds = [];
+            $matchingIds = [];
+            $nonMatchingIds = [];
 
             foreach ($applications as $app) {
-                if ($app->ob_status === 'Resubmit') {
-                    $resubmitIds[] = $app->ca_id;
-
-                    continue;
+                if ($app->ob_status === $fromStatus) {
+                    $matchingIds[] = $app->ca_id;
+                } else {
+                    $nonMatchingIds[] = $app->ca_id;
                 }
-
-                $nonResubmitIds[] = $app->ca_id;
             }
 
-            if (! empty($resubmitIds)) {
-                $candidateResubmitIds = $resubmitIds;
-                $updatableResubmitIds = \DB::connection('rds_eform')
+            if (! empty($matchingIds)) {
+                $candidateIds = $matchingIds;
+                $updatableIds = \DB::connection('rds_eform')
                     ->table('channel_application')
-                    ->whereIn('ca_id', $resubmitIds)
-                    ->where('ob_status', 'Resubmit')
+                    ->whereIn('ca_id', $matchingIds)
+                    ->where('ob_status', $fromStatus)
                     ->pluck('ca_id')
                     ->all();
 
                 \DB::connection('rds_eform')
                     ->table('channel_application')
-                    ->whereIn('ca_id', $updatableResubmitIds)
-                    ->where('ob_status', 'Resubmit')
-                    ->update(['ob_status' => 'Rejected']);
+                    ->whereIn('ca_id', $updatableIds)
+                    ->where('ob_status', $fromStatus)
+                    ->update(['ob_status' => $toStatus]);
 
-                $staleResubmitIds = array_values(array_diff($candidateResubmitIds, $updatableResubmitIds));
-                if (! empty($staleResubmitIds)) {
-                    $nonResubmitIds = array_values(array_unique(array_merge($nonResubmitIds, $staleResubmitIds)));
+                $staleIds = array_values(array_diff($candidateIds, $updatableIds));
+                if (! empty($staleIds)) {
+                    $nonMatchingIds = array_values(array_unique(array_merge($nonMatchingIds, $staleIds)));
                 }
-                $resubmitIds = $updatableResubmitIds;
+                $matchingIds = $updatableIds;
             }
 
-            if (! empty($nonResubmitIds) || ! empty($missingIds)) {
+            if (! empty($nonMatchingIds) || ! empty($missingIds)) {
                 return response()->json([
                     'data' => [
                         'code' => 'PARTIAL_SUCCESS',
-                        'message' => 'Some applications were not in Resubmit status',
+                        'message' => $partialMessage,
                         'body' => [
-                            'updated' => $resubmitIds,
-                            'not_updated' => $nonResubmitIds,
+                            'updated' => $matchingIds,
+                            'not_updated' => $nonMatchingIds,
                             'not_found' => $missingIds,
                         ],
                     ],
@@ -751,15 +696,15 @@ class ChannelOnBoardController extends ApplicationBaseController
             return response()->json([
                 'data' => [
                     'code' => 'SUCCESS',
-                    'message' => 'All applications updated to Rejected status',
+                    'message' => $successMessage,
                     'body' => [
-                        'updated' => $resubmitIds,
+                        'updated' => $matchingIds,
                     ],
                 ],
             ]);
 
         } catch (Exception $e) {
-            $this->logError($request, 'Error canceling resubmit', [
+            $this->logError($request, $errorContext, [
                 'exception' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
