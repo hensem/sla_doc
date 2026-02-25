@@ -2,9 +2,7 @@
 
 namespace App\Http\Requests\ChannelOnBoard;
 
-use Illuminate\Foundation\Http\FormRequest;
-
-class ExportSubmissionDataRequest extends FormRequest
+class ExportSubmissionDataRequest extends ChannelOnBoardFormRequest
 {
     protected function prepareForValidation()
     {

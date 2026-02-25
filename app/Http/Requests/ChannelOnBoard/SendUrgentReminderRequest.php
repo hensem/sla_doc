@@ -2,9 +2,7 @@
 
 namespace App\Http\Requests\ChannelOnBoard;
 
-use Illuminate\Foundation\Http\FormRequest;
-
-class SendUrgentReminderRequest extends FormRequest
+class SendUrgentReminderRequest extends ChannelOnBoardFormRequest
 {
     public function authorize(): bool
     {

@@ -2,10 +2,9 @@
 
 namespace App\Http\Requests\ChannelOnBoard;
 
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class ExportTableRequest extends FormRequest
+class ExportTableRequest extends ChannelOnBoardFormRequest
 {
     public function authorize(): bool
     {

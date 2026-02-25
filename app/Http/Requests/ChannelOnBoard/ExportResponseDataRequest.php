@@ -2,13 +2,9 @@
 
 namespace App\Http\Requests\ChannelOnBoard;
 
-use App\Services\LogService;
-use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 
-class ExportResponseDataRequest extends FormRequest
+class ExportResponseDataRequest extends ChannelOnBoardFormRequest
 {
     public function authorize(): bool
     {
@@ -35,19 +31,5 @@ class ExportResponseDataRequest extends FormRequest
             'submission_id.min' => 'The submission_id must be at least 1.',
             'submission_id.exists' => 'The submission_id does not exist.',
         ];
-    }
-
-    protected function failedValidation(Validator $validator)
-    {
-        LogService::warning('ExportResponseDataRequest validation error', [
-            'request_class' => static::class,
-            'errors' => $validator->errors()->toArray(),
-        ]);
-        throw new HttpResponseException(
-            response()->json([
-                'code' => 422,
-                'message' => $validator->errors()->first(),
-            ], 422)
-        );
     }
 }

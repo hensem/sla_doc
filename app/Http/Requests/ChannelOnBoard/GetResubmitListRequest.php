@@ -2,9 +2,7 @@
 
 namespace App\Http\Requests\ChannelOnBoard;
 
-use Illuminate\Foundation\Http\FormRequest;
-
-class GetResubmitListRequest extends FormRequest
+class GetResubmitListRequest extends ChannelOnBoardFormRequest
 {
     public function authorize(): bool
     {

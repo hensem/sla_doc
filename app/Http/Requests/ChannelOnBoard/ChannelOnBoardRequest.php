@@ -2,11 +2,10 @@
 
 namespace App\Http\Requests\ChannelOnBoard;
 
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 
-class ChannelOnBoardRequest extends FormRequest
+class ChannelOnBoardRequest extends ChannelOnBoardFormRequest
 {
     public function authorize(): bool
     {
