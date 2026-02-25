@@ -601,6 +601,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                 \DB::connection('rds_eform')
                     ->table('channel_application')
                     ->whereIn('ca_id', $rejectedIds)
+                    ->where('ob_status', 'Rejected')
                     ->update(['ob_status' => 'Resubmit']);
             }
 
@@ -692,6 +693,7 @@ class ChannelOnBoardController extends ApplicationBaseController
                 \DB::connection('rds_eform')
                     ->table('channel_application')
                     ->whereIn('ca_id', $resubmitIds)
+                    ->where('ob_status', 'Resubmit')
                     ->update(['ob_status' => 'Rejected']);
             }
 
