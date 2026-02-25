@@ -180,12 +180,6 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ], 404);
             }
 
-            // Load CSV headers configuration
-            $csvHeadersPath = storage_path('csv_headers/submission_data.php');
-            $csvHeaders = file_exists($csvHeadersPath) ? require $csvHeadersPath : [];
-            $channel = $submission->channel ?? null;
-            $headerRow = $csvHeaders[$channel] ?? null;
-
             \Log::debug('Processing submission data');
 
             $rawSubmissionData = $submission->getRawOriginal('submission_app_data');
@@ -281,7 +275,7 @@ class ChannelOnBoardController extends ApplicationBaseController
             $this->logResponse('Exporting submission data', ['filename' => $filename, 'records' => count($submissionData)]);
             \Log::debug('Starting CSV stream', ['filename' => $filename]);
 
-            return response()->stream(function () use ($submissionData, $headerRow) {
+            return response()->stream(function () use ($submissionData) {
                 $handle = fopen('php://output', 'w');
 
                 // Check if indexed array (multiple records) or associative array (single record)
@@ -289,9 +283,10 @@ class ChannelOnBoardController extends ApplicationBaseController
                 $isIndexed = is_int($firstKey);
 
                 if ($isIndexed) {
-                    // Multiple records - write header if available
-                    if ($headerRow) {
-                        fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], $headerRow));
+                    // Multiple records - use first record keys as header
+                    $firstRecord = reset($submissionData);
+                    if (is_array($firstRecord)) {
+                        fputcsv($handle, array_map([$this, 'sanitizeCsvValue'], array_keys($firstRecord)));
                     }
 
                     // Write data rows
