@@ -346,12 +346,14 @@ class ChannelOnBoardController extends ApplicationBaseController
             $filter = $validated['filter'] ?? [];
             $order = $validated['order'] ?? [];
 
-            $mockRequest = new ChannelOnBoardRequest;
-            $mockRequest->merge(['filter' => $filter, 'order' => $order]);
+            $serviceRequest = \Illuminate\Http\Request::create('', 'POST', [
+                'filter' => $filter,
+                'order' => $order,
+            ]);
 
             $data = $table === 'submission'
-                ? $this->channelOnBoardSvc->exportBulkSubmission($mockRequest)
-                : $this->channelOnBoardSvc->exportApplicationList($mockRequest);
+                ? $this->channelOnBoardSvc->exportBulkSubmission($serviceRequest)
+                : $this->channelOnBoardSvc->exportApplicationList($serviceRequest);
 
             $timestamp = date('YmdHis');
             $csvFilename = "{$table}_export_{$timestamp}.csv";
