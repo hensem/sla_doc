@@ -20,6 +20,12 @@ use stdClass;
  */
 class ChannelOnBoardController extends ApplicationBaseController
 {
+    private const RESUBMIT_FILTER_COLUMNS = [
+        'business_type', 'business_type_description', 'company',
+        'compRegNo', 'address', 'postcode', 'state',
+        'PIC', 'picMobile', 'picEmail',
+    ];
+
     /**
      * Sanitize a value for safe CSV output (prevents formula injection).
      *
@@ -869,8 +875,9 @@ class ChannelOnBoardController extends ApplicationBaseController
                 continue;
             }
 
-            // default case: apply to applications table
-            $query->where("a.{$key}", 'like', "%{$value}%");
+            if (in_array($key, self::RESUBMIT_FILTER_COLUMNS, true)) {
+                $query->where("a.{$key}", 'like', "%{$value}%");
+            }
         }
     }
 
