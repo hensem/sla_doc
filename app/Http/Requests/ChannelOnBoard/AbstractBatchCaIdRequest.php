@@ -1,9 +1,6 @@
 <?php
-
 namespace App\Http\Requests\ChannelOnBoard;
 
-use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Http\Exceptions\HttpResponseException;
 
 abstract class AbstractBatchCaIdRequest extends ChannelOnBoardFormRequest
 {

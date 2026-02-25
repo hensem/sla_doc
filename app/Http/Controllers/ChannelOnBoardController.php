@@ -589,9 +589,10 @@ class ChannelOnBoardController extends ApplicationBaseController
             foreach ($applications as $app) {
                 if ($app->ob_status === 'Rejected') {
                     $rejectedIds[] = $app->ca_id;
-                } else {
-                    $nonRejectedIds[] = $app->ca_id;
+                    continue;
                 }
+
+                $nonRejectedIds[] = $app->ca_id;
             }
 
             if (! empty($rejectedIds)) {
@@ -678,9 +679,10 @@ class ChannelOnBoardController extends ApplicationBaseController
             foreach ($applications as $app) {
                 if ($app->ob_status === 'Resubmit') {
                     $resubmitIds[] = $app->ca_id;
-                } else {
-                    $nonResubmitIds[] = $app->ca_id;
+                    continue;
                 }
+
+                $nonResubmitIds[] = $app->ca_id;
             }
 
             if (! empty($resubmitIds)) {
@@ -733,6 +735,9 @@ class ChannelOnBoardController extends ApplicationBaseController
     /**
      * Get resubmit list.
      *
+     * @SuppressWarnings(PHPMD.NPathComplexity)
+     * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
+     *
      * @param  GetResubmitListRequest  $request  The HTTP request instance.
      * @return \Illuminate\Http\JsonResponse JSON response with the result.
      */
@@ -771,47 +776,9 @@ class ChannelOnBoardController extends ApplicationBaseController
                     'ca.merchantID'
                 );
 
-            // Apply filters
-            foreach ($filter as $key => $value) {
-                if ($value === null || $value === '') {
-                    continue;
-                }
-
-                if (in_array($key, ['mdr_charges', 'mdr_changes'])) {
-                    continue;
-                }
-
-                if ($key === 'brand_name') {
-                    $query->where(function ($q) use ($value) {
-                        $q->where('a.brand_name', 'like', "%{$value}%")
-                            ->orWhere('a.DBA', 'like', "%{$value}%");
-                    });
-                } elseif ($key === 'ca_id') {
-                    $query->where('ca.ca_id', $value);
-                } elseif ($key === 'merchantID') {
-                    $query->where('ca.merchantID', 'like', "%{$value}%");
-                } else {
-                    $query->where("a.{$key}", 'like', "%{$value}%");
-                }
-            }
-
-            // Apply sorting
-            if (! empty($order['by'])) {
-                $sortColumn = $order['by'];
-                $sortDirection = $order['in'] ?? 'asc';
-
-                if (in_array($sortColumn, ['mdr_charges', 'mdr_changes'])) {
-                    // Skip sorting for empty columns
-                } elseif ($sortColumn === 'ca_id') {
-                    $query->orderBy('ca.ca_id', $sortDirection);
-                } elseif ($sortColumn === 'merchantID') {
-                    $query->orderBy('ca.merchantID', $sortDirection);
-                } elseif ($sortColumn === 'brand_name') {
-                    $query->orderBy(\DB::raw('COALESCE(a.brand_name, a.DBA)'), $sortDirection);
-                } else {
-                    $query->orderBy("a.{$sortColumn}", $sortDirection);
-                }
-            }
+            // apply dynamic filters & sorting via helpers
+            $this->applyResubmitFilters($query, $filter);
+            $this->applyResubmitSorting($query, $order);
 
             // Get total count
             $total = $query->count();
@@ -858,5 +825,87 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ],
             ], 500);
         }
+    }
+
+    /**
+     * Apply resubmit list filters to the query builder.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     */
+    private function applyResubmitFilters($query, array $filter): void
+    {
+        foreach ($filter as $key => $value) {
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            if (in_array($key, ['mdr_charges', 'mdr_changes'])) {
+                continue;
+            }
+
+            if ($key === 'brand_name') {
+                $query->where(function ($q) use ($value) {
+                    $q->where('a.brand_name', 'like', "%{$value}%")
+                        ->orWhere('a.DBA', 'like', "%{$value}%");
+                });
+
+                continue;
+            }
+
+            if ($key === 'ca_id') {
+                $query->where('ca.ca_id', $value);
+
+                continue;
+            }
+
+            if ($key === 'merchantID') {
+                $query->where('ca.merchantID', 'like', "%{$value}%");
+
+                continue;
+            }
+
+            // default case: apply to applications table
+            $query->where("a.{$key}", 'like', "%{$value}%");
+        }
+    }
+
+    /**
+     * Apply ordering for resubmit list query.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     */
+    private function applyResubmitSorting($query, array $order): void
+    {
+        if (empty($order['by'])) {
+            return;
+        }
+
+        $sortColumn = $order['by'];
+        $sortDirection = $order['in'] ?? 'asc';
+
+        if (in_array($sortColumn, ['mdr_charges', 'mdr_changes'])) {
+            // nothing to do
+            return;
+        }
+
+        if ($sortColumn === 'ca_id') {
+            $query->orderBy('ca.ca_id', $sortDirection);
+
+            return;
+        }
+
+        if ($sortColumn === 'merchantID') {
+            $query->orderBy('ca.merchantID', $sortDirection);
+
+            return;
+        }
+
+        if ($sortColumn === 'brand_name') {
+            $query->orderBy(\DB::raw('COALESCE(a.brand_name, a.DBA)'), $sortDirection);
+
+            return;
+        }
+
+        $query->orderBy("a.{$sortColumn}", $sortDirection);
     }
 }
