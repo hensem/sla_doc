@@ -835,7 +835,12 @@ class ChannelOnBoardController extends ApplicationBaseController
                 ],
             ];
 
-            $this->logResponse('Get resubmit list response.', $response);
+            $this->logResponse('Get resubmit list response.', [
+                'total' => $response['pagination']['total'],
+                'per_page' => $response['pagination']['per_page'],
+                'current_page' => $response['pagination']['current_page'],
+                'last_page' => $response['pagination']['last_page'],
+            ]);
 
             return response()->json($response);
 
