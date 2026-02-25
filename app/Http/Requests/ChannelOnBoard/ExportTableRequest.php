@@ -25,7 +25,7 @@ class ExportTableRequest extends ChannelOnBoardFormRequest
             'filter.last_reply_date.from' => 'nullable|date',
             'filter.last_reply_date.to' => 'nullable|date|after_or_equal:filter.last_reply_date.from',
             'filter.submission_status' => 'nullable|array',
-            'filter.submission_status.*' => 'string|in:SUBMITTED,PARTIALLY_REPLIED,REPLIED',
+            'filter.submission_status.*' => 'nullable|string|in:SUBMITTED,PARTIALLY_REPLIED,REPLIED',
             'filter.channel' => 'nullable|string|max:50',
             'filter.country' => 'nullable|string|max:10',
             'filter.channel_status' => 'nullable|string|max:50',
