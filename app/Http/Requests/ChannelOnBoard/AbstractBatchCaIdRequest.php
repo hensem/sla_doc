@@ -13,7 +13,7 @@ abstract class AbstractBatchCaIdRequest extends ChannelOnBoardFormRequest
     {
         return [
             'ca_id' => ['required', 'array', 'min:1'],
-            'ca_id.*' => ['required', 'integer', 'min:1'],
+            'ca_id.*' => ['required', 'integer', 'min:1', 'distinct'],
         ];
     }
 }
